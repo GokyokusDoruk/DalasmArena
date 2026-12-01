@@ -1,15 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { SPECIES } from '../src/core/data.js';
-import { createBattle, step, DASH } from '../src/battle/sim.js';
+import { createBattle, step, damage, DASH, PICKUP } from '../src/battle/sim.js';
 import { createAi, aiInput } from '../src/battle/ai.js';
 
 const seq = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const unit = (species, uid) => ({ uid, species, rarity: 1, level: 1, xp: 0, hp: 9999 });
+const unit = (species, uid, element = 'ates') => ({ uid, species, element, rarity: 1, level: 1, xp: 0, hp: 9999 });
 const IDLE = { x: 0, y: 0, dash: false, skill: false };
 const DT = 1 / 60;
 
 function duel(a = 'korpence', foeX = 5, teamB = ['kayaomuz']) {
-  const b = createBattle([unit(a, 1)], teamB.map((s, i) => unit(s, 10 + i)), seq(7));
+  const b = createBattle([unit(a, 1)], teamB.map((s, i) => unit(s, 10 + i, ['su', 'hava', 'toprak'][i])), seq(7), { pickups: false });
   const [p, e] = b.sides.map(s => s.active);
   Object.assign(p, { x: 0, y: 0, invuln: 0, skillCd: 0 });
   Object.assign(e, { x: foeX, y: 0, invuln: 0, skillCd: 0 });
@@ -60,7 +60,7 @@ describe('abilities', () => {
     step(b, DT, { ...IDLE, skill: true }, IDLE);
     expect(b.events.filter(ev => ev.type === 'cast').length).toBe(1);
   });
-  const close = { mayin: 1.6, donenbicak: 2.2, yersarsintisi: 4, ayazsolugu: 3.5 };
+  const close = { mayin: 1.6, donenbicak: 2.2, yersarsintisi: 4, ayazsolugu: 3.5, devlesme: 2.2, gerisarma: 2.4, lazercarki: 4 };
   for (const s of SPECIES.filter(s => s.ability.id !== 'yansitma')) {
     it(`${s.ability.id} damages an idle foe`, () => {
       const { b, e } = duel(s.id, close[s.ability.id] ?? 5);
@@ -115,10 +115,10 @@ describe('match flow', () => {
     expect(b.sides[0].active.hp).toBe(40);
   });
   it('AI vs AI always terminates and stays inside the arena', () => {
-    for (let seed = 1; seed <= 10; seed++) {
+    for (let seed = 1; seed <= 40; seed++) {
       const rng = seq(seed * 31);
-      const team = o => [0, 1, 2].map(i => unit(SPECIES[(seed * 3 + i + o) % 20].id, o * 10 + i));
-      const b = createBattle(team(0), team(7), rng);
+      const team = o => [0, 1, 2].map(i => unit(SPECIES[(seed * 3 + i + o) % 40].id, o * 10 + i, ['ates', 'su', 'toprak', 'hava'][(i * seed + o) % 4]));
+      const b = createBattle(team(0), team(7), rng, { arenaElement: ['ates', 'su', 'toprak', 'hava'][seed % 4] });
       const ais = [createAi(rng), createAi(rng)];
       let t = 0;
       while (!b.over && t < 600) {
@@ -133,5 +133,107 @@ describe('match flow', () => {
       }
       expect(b.over).toBe(true);
     }
+  });
+});
+
+describe('elements and arena', () => {
+  const team = (...elements) => elements.map((e, i) => unit('korpence', i + 1, e));
+  const make = (a, b = team('su'), opts = {}) => createBattle(a, b, seq(3), { pickups: false, ...opts });
+  const first = b => b.sides[0].active;
+  const plain = first(make(team('ates', 'su', 'hava')));
+
+  it('earth pair gives the whole team +20% hp and keeps the hp ratio', () => {
+    const u = first(make(team('toprak', 'toprak', 'su')));
+    expect(u.maxHp).toBe(Math.round(plain.maxHp * 1.2));
+    expect(u.hp).toBe(u.maxHp);
+    expect(make(team('toprak', 'toprak', 'su')).sides[0].roster[2].maxHp).toBe(u.maxHp);
+  });
+  it('fire, water and air pairs set damage, reduction and crit', () => {
+    expect(first(make(team('ates', 'ates', 'su'))).dealt).toBe(1.2);
+    expect(first(make(team('su', 'su', 'ates'))).taken).toBe(0.8);
+    expect(first(make(team('hava', 'hava', 'ates'))).crit).toBeCloseTo(0.3);
+    expect([plain.dealt, plain.taken, plain.crit]).toEqual([1, 1, 0.1]);
+  });
+  it('arena changes hp, attack and speed by 10% for the matched and beaten element', () => {
+    const b = make(team('ates'), team('su'), { arenaElement: 'ates' });
+    const [fire, water] = b.sides.map(s => s.active);
+    const base = make(team('ates'), team('su')).sides.map(s => s.active);
+    expect(fire.atk).toBeCloseTo(base[0].atk * 1.1);
+    expect(fire.speed).toBeCloseTo(base[0].speed * 1.1);
+    expect(fire.maxHp).toBe(Math.round(base[0].maxHp * 1.1));
+    expect(water.atk).toBeCloseTo(base[1].atk * 0.9);
+    expect(water.maxHp).toBe(Math.round(base[1].maxHp * 0.9));
+  });
+  it('damage modifiers apply', () => {
+    const lost = (a, d) => {
+      const b = createBattle(a, d, () => 0.5, { pickups: false });
+      const t = b.sides[1].active; t.invuln = 0;
+      damage(b, t, 100);
+      return t.maxHp - t.hp;
+    };
+    expect(lost(team('ates'), team('su'))).toBe(100);
+    expect(lost(team('ates', 'ates'), team('su'))).toBe(120);
+    expect(lost(team('ates'), team('su', 'su'))).toBe(80);
+  });
+});
+
+describe('field pickups', () => {
+  const start = () => {
+    const b = createBattle([unit('korpence', 1)], [unit('kayaomuz', 2, 'su')], seq(9));
+    for (const s of b.sides) s.active.skillCd = 99;
+    return b;
+  };
+  it('spawns one every 10 seconds away from both fighters', () => {
+    const b = start();
+    run(b, PICKUP.every - 0.2);
+    expect(b.pickups.item).toBeNull();
+    run(b, 0.4);
+    const item = b.pickups.item;
+    expect(PICKUP.kinds).toContain(item.kind);
+    for (const s of b.sides) expect(Math.hypot(s.active.x - item.x, s.active.y - item.y)).toBeGreaterThan(3);
+    const id = item.id;
+    run(b, PICKUP.every);
+    expect(b.pickups.item.id).not.toBe(id);
+  });
+  const touch = (b, side, kind) => {
+    const u = b.sides[side].active;
+    b.pickups.item = { id: 99, kind, x: u.x, y: u.y };
+    step(b, DT, IDLE, IDLE);
+    return u;
+  };
+  it('heal, power and gold go to whoever touches it', () => {
+    const b = start();
+    b.sides[0].active.hp = 100;
+    expect(touch(b, 0, 'heal').hp).toBe(100 + Math.round(b.sides[0].active.maxHp * 0.15));
+    expect(touch(b, 0, 'power').power).toBeGreaterThan(7.9);
+    touch(b, 0, 'gold');
+    expect(b.goldCollected).toBe(20);
+    touch(b, 1, 'gold');
+    expect(b.goldCollected).toBe(20);
+    expect(b.pickups.item).toBeNull();
+  });
+});
+
+describe('new control effects', () => {
+  it('quicksand blocks dashing', () => {
+    const { b, e } = duel('kumyutan', 5);
+    step(b, DT, { ...IDLE, skill: true }, IDLE);
+    run(b, 0.6);
+    step(b, DT, IDLE, { ...IDLE, dash: true });
+    expect(e.dash).toBeNull();
+  });
+  it('silence delays the foe ability', () => {
+    const { b, e } = duel('gurleyen', 4);
+    step(b, DT, { ...IDLE, skill: true }, IDLE);
+    run(b, 1);
+    expect(e.skillCd).toBeGreaterThan(2);
+  });
+  it('a leaping fighter cannot be hurt', () => {
+    const { b, p } = duel('goksicrar', 5);
+    step(b, DT, { ...IDLE, skill: true }, IDLE);
+    expect(damage(b, p, 500)).toBe(false);
+    run(b, 1.2);
+    expect(p.air).toBe(0);
+    expect(p.leap).toBeNull();
   });
 });

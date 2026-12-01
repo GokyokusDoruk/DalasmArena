@@ -52,3 +52,32 @@ Ana menü → Takım · Koleksiyon (birleştirme) · Mağaza · Merkezler · Dö
 
 ## Yapımcıya bırakılan
 Yaratık adları/şekilleri, yetenek tasarımları, arena görseli, ses (ilk sürümde zorunlu değil), denge sayıları.
+
+## Sürüm 2 (2026-12-01): elementler ve ligler
+Bu bölüm yukarıdakilerle çeliştiğinde geçerlidir.
+
+### Dövüşçüler
+- 40 tür × 10 nadirlik × 4 element = 1600 kombinasyon. Tür ve element eşit olasılıklı; nadirlik tablosu değişmedi. Tür sınıfı/yıldız yok.
+- Görünüm: tüm gövde nadirlik rengini alır (Kozmik renk değiştirir). Adı "Nadir Dikensırt" biçiminde, yanında element simgesi. Kalkan istatistiği yok.
+- Güç (nadirlik 1→10): 1.0, 1.12, 1.26, 1.43, 1.62, 1.84, 2.1, 2.4, 2.77, 3.2.
+- Fiyat: 40, 80, 160, 300, 550, 1000, 1800, 3500, 7500, 18000.
+- Birleştirme: aynı tür + element + nadirlikten 3 adet → aynı tür ve element, bir üst nadirlik.
+- Yeni 20 türün yetenekleri mevcut 20'den ve birbirinden farklıdır.
+
+### Elementler
+- Takımda aynı elementten en az 2 dövüşçü varsa bonus tüm takıma işler: Ateş +%20 hasar, Su %20 hasar azaltma, Toprak +%20 can, Hava +20 puan kritik şansı. Rakip de aynı kurala uyar.
+- Arena (11. ligden itibaren, her maç rastgele element): arenanın elementi can, hasar (yetenek dahil) ve hızda +%10; zincirde onun zayıflattığı element -%10; diğer ikisi etkilenmez. Zincir: Ateş→Su→Toprak→Hava→Ateş. Sıradaki arena menüde önceden görünür.
+
+### Ligler
+- 100 lig, her ligde art arda 10 galibiyet. Mağlubiyet/pes etme o ligin sayacını sıfırlar (lig düşmez). Maç sırasında uygulama kapatılırsa sayaç sıfırlanır (yapımcı kararı).
+- Rakip gücü ligden belirlenir (oyuncu takımından değil): ortalama nadirlik 0 → ~7, seviye 1 → 10; yapay zekâ tepki süresi ve saldırganlığı artar.
+
+### Saha ödülleri
+- 10 saniyede bir, iki dövüşçüden de uzak rastgele bir noktada tek ödül: can (azami canın %15'i), güç (8 sn +%20 hasar) veya altın (20). İlk dokunan alır. Yenisi çıkınca eskisi kaybolur. Rakibin aldığı altın yok olur. Maç kaybedilse de toplanan altın kalır.
+
+### Diğer
+- Ses (WebAudio ile üretilir) ve titreşim (Vibration API; Capacitor Haptics varsa o), menüden kapatılabilir.
+- İlk açılışta "Oyunda yeniyim" işaretliyse öğretici maç; "Nasıl oynanır"dan tekrar oynanır. Öğretici ödül ve lig etkisi vermez.
+- Günlük görevler: cihaz tarihine göre günde 3 görev, altın ödüllü.
+- Koleksiyon ödülleri: açılan tür sayısı (5,10,20,30,40) ve ulaşılan nadirlik (Nadir…Kozmik) için bir kerelik altın.
+- Eski kayıt (sürüm 1) sıfırlanır.

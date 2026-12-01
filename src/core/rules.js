@@ -1,9 +1,12 @@
-import { RARITIES, SPECIES, SPECIES_BY_ID } from './data.js';
+import { RARITIES, SPECIES, SPECIES_BY_ID, ELEMENTS, ELEMENT_BY_ID } from './data.js';
 
 export const MAX_LEVEL = 10;
 export const MAX_CENTER = 10;
 export const TEAM_SIZE = 3;
-export const MERGE_COUNT = 5;
+export const MERGE_COUNT = 3;
+export const LEAGUE_COUNT = 100;
+export const LEAGUE_WINS = 10;
+export const ARENA_FROM = 11;
 export const WIN_GOLD = 150;
 export const LOSS_GOLD = 50;
 export const upgradeCost = target => 300 * target;
@@ -30,20 +33,32 @@ export function rollRarity(weights, rng) {
 }
 
 const pick = (list, rng) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
+export const rollElement = rng => pick(ELEMENTS, rng).id;
 
-export function makeFighter(state, species, rarity) {
-  const f = { uid: state.nextUid++, species, rarity, level: 1, xp: 0, hp: 0 };
+export function makeFighter(state, species, rarity, element) {
+  const f = { uid: state.nextUid++, species, element, rarity, level: 1, xp: 0, hp: 0 };
   f.hp = maxHp(f);
   return f;
 }
 
+/** Oyuncuya dövüşçü katar; koleksiyon kaydı birleştirmeden sonra da kalır. */
+export function gain(state, f) {
+  state.fighters.push(f);
+  state.discovered[f.species] = true;
+  state.bestRarity = Math.max(state.bestRarity, f.rarity);
+  return f;
+}
+
 export function rollFighter(state, rng, weights) {
-  return makeFighter(state, pick(SPECIES, rng).id, rollRarity(weights, rng));
+  const species = pick(SPECIES, rng).id;
+  const element = rollElement(rng);
+  return makeFighter(state, species, rollRarity(weights, rng), element);
 }
 
 export function refreshShop(state, rng) {
   state.shop = Array.from({ length: 3 }, () => ({
     species: pick(SPECIES, rng).id,
+    element: rollElement(rng),
     rarity: rollRarity(rarityWeights(0), rng),
     sold: false,
   }));
@@ -51,15 +66,16 @@ export function refreshShop(state, rng) {
 
 export function newGame(rng = Math.random) {
   const state = {
-    v: 1, gold: 200, fighters: [], team: [], shop: [],
+    v: 2, gold: 200, fighters: [], team: [], shop: [],
     centers: { fighter: 0, physio: 0 }, nextUid: 1, wins: 0, losses: 0,
+    league: 1, leagueWins: 0, champion: false, nextArena: null, inMatch: false,
+    discovered: {}, bestRarity: 1, quests: { date: '', list: [] }, claimed: {},
+    settings: { sound: true, vibration: true }, tutorialAsked: false,
   };
   const pool = [...SPECIES];
   for (let i = 0; i < TEAM_SIZE; i++) {
     const [s] = pool.splice(Math.min(pool.length - 1, Math.floor(rng() * pool.length)), 1);
-    const f = makeFighter(state, s.id, 1);
-    state.fighters.push(f);
-    state.team.push(f.uid);
+    state.team.push(gain(state, makeFighter(state, s.id, 1, rollElement(rng))).uid);
   }
   refreshShop(state, rng);
   return state;
@@ -71,32 +87,45 @@ export function teamReady(state) {
   return state.team.length > 0 && state.team.every(uid => byUid(state, uid)?.hp > 0);
 }
 
+/** Takımda aynı elementten en az 2 dövüşçü olan elementler. */
+export function teamCombos(team) {
+  const count = {};
+  for (const f of team) count[f.element] = (count[f.element] ?? 0) + 1;
+  return new Set(Object.keys(count).filter(e => count[e] >= 2));
+}
+
+export function arenaFactor(arena, element) {
+  if (!arena) return 1;
+  if (element === arena) return 1.1;
+  return ELEMENT_BY_ID[arena].beats === element ? 0.9 : 1;
+}
+
 export function mergeGroups(state) {
   const groups = new Map();
   for (const f of state.fighters) {
     if (f.rarity >= RARITIES.length - 1) continue;
-    const key = `${f.species}:${f.rarity}`;
-    if (!groups.has(key)) groups.set(key, { species: f.species, rarity: f.rarity, count: 0 });
+    const key = `${f.species}:${f.element}:${f.rarity}`;
+    if (!groups.has(key)) groups.set(key, { species: f.species, element: f.element, rarity: f.rarity, count: 0 });
     groups.get(key).count++;
   }
   return [...groups.values()].filter(g => g.count >= MERGE_COUNT);
 }
 
-export function merge(state, species, rarity) {
+export function merge(state, species, element, rarity) {
   if (rarity >= RARITIES.length - 1) return null;
-  const same = state.fighters.filter(f => f.species === species && f.rarity === rarity);
+  const same = state.fighters.filter(f => f.species === species && f.element === element && f.rarity === rarity);
   if (same.length < MERGE_COUNT) return null;
   const inTeam = f => state.team.includes(f.uid);
   // En gelişmişler harcanır; eşitlikte takımdakiler öncelikli, böylece takım yeri korunur.
   same.sort((a, b) => b.level - a.level || b.xp - a.xp || inTeam(b) - inTeam(a));
   const used = same.slice(0, MERGE_COUNT);
   const ids = new Set(used.map(f => f.uid));
-  const out = makeFighter(state, species, rarity + 1);
+  const out = makeFighter(state, species, rarity + 1, element);
   out.level = used[0].level;
   out.xp = used[0].xp;
   out.hp = maxHp(out);
   state.fighters = state.fighters.filter(f => !ids.has(f.uid));
-  state.fighters.push(out);
+  gain(state, out);
   let placed = false;
   state.team = state.team.flatMap(uid => {
     if (!ids.has(uid)) return [uid];
@@ -104,6 +133,7 @@ export function merge(state, species, rarity) {
     placed = true;
     return [out.uid];
   });
+  progress(state, 'merge', 1);
   return out;
 }
 
@@ -114,9 +144,8 @@ export function buy(state, i) {
   if (state.gold < price) return null;
   state.gold -= price;
   offer.sold = true;
-  const f = makeFighter(state, offer.species, offer.rarity);
-  state.fighters.push(f);
-  return f;
+  progress(state, 'buy', 1);
+  return gain(state, makeFighter(state, offer.species, offer.rarity, offer.element));
 }
 
 export function upgrade(state, center) {
@@ -139,8 +168,28 @@ function addXp(f, amount) {
   if (f.level >= MAX_LEVEL) f.xp = 0;
 }
 
-/** result: { won, hp: {uid: kalan can oranı 0..1}, played: [uid] } */
-export function finishMatch(state, { won, hp, played }, rng = Math.random) {
+function advanceLeague(state, won) {
+  if (!won) {
+    state.leagueWins = 0;
+    return false;
+  }
+  state.leagueWins++;
+  if (state.leagueWins < LEAGUE_WINS) return false;
+  state.leagueWins = 0;
+  if (state.league >= LEAGUE_COUNT) {
+    state.champion = true;
+    return false;
+  }
+  state.league++;
+  return true;
+}
+
+export function rollArena(state, rng) {
+  state.nextArena = state.league >= ARENA_FROM ? rollElement(rng) : null;
+}
+
+/** result: { won, hp: {uid: kalan can oranı 0..1}, played: [uid], pickupGold } */
+export function finishMatch(state, { won, hp, played, pickupGold = 0 }, rng = Math.random) {
   const heal = healFraction(state.centers.physio);
   const xp = won ? 60 : 30;
   for (const f of state.fighters) {
@@ -149,25 +198,86 @@ export function finishMatch(state, { won, hp, played }, rng = Math.random) {
     const max = maxHp(f);
     f.hp = Math.min(max, Math.round(max * frac + max * heal));
   }
-  const gold = won ? WIN_GOLD : LOSS_GOLD;
+  const gold = (won ? WIN_GOLD : LOSS_GOLD) + pickupGold;
   state.gold += gold;
   state[won ? 'wins' : 'losses']++;
-  const freeFighter = rollFighter(state, rng, rarityWeights(state.centers.fighter));
-  state.fighters.push(freeFighter);
+  const promoted = advanceLeague(state, won);
+  state.inMatch = false;
+  rollArena(state, rng);
+  progress(state, 'play', 1);
+  if (won) progress(state, 'win', 1);
+  const freeFighter = gain(state, rollFighter(state, rng, rarityWeights(state.centers.fighter)));
   refreshShop(state, rng);
-  return { gold, xp, freeFighter };
+  return { gold, xp, freeFighter, promoted, pickupGold };
 }
 
-/** Rakip: 3 farklı tür; nadirlik ve seviye oyuncu takımının ortalamasının ±1 yakınında. */
+/** Rakip gücü yalnızca ligden gelir. */
 export function makeEnemyTeam(state, rng = Math.random) {
-  const mine = state.team.map(uid => byUid(state, uid)).filter(Boolean);
-  const avg = key => mine.reduce((a, f) => a + f[key], 0) / Math.max(1, mine.length);
-  const near = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v + (rng() * 2 - 1) * 0.8)));
+  const t = (state.league - 1) / (LEAGUE_COUNT - 1);
+  const near = (v, jitter, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v + (rng() * 2 - 1) * jitter)));
   const pool = [...SPECIES];
   return Array.from({ length: TEAM_SIZE }, (_, i) => {
     const [s] = pool.splice(Math.min(pool.length - 1, Math.floor(rng() * pool.length)), 1);
-    const f = { uid: -(i + 1), species: s.id, rarity: near(avg('rarity'), 0, RARITIES.length - 1), level: near(avg('level'), 1, MAX_LEVEL), xp: 0, hp: 0 };
+    const f = {
+      uid: -(i + 1), species: s.id, element: rollElement(rng),
+      rarity: near(7 * t ** 0.9 - 0.2, 0.6, 0, RARITIES.length - 1),
+      level: near(1 + 9 * t, 0.8, 1, MAX_LEVEL), xp: 0, hp: 0,
+    };
     f.hp = maxHp(f);
     return f;
   });
+}
+
+export const QUESTS = {
+  play: { text: '3 maç oyna', goal: 3, reward: 100 },
+  win: { text: '2 maç kazan', goal: 2, reward: 150 },
+  dashHit: { text: 'Atılarak 10 kez vur', goal: 10, reward: 100 },
+  skill: { text: 'Yeteneğini 15 kez kullan', goal: 15, reward: 100 },
+  pickup: { text: 'Sahadan 4 ödül topla', goal: 4, reward: 100 },
+  buy: { text: 'Mağazadan 1 dövüşçü al', goal: 1, reward: 80 },
+  merge: { text: '1 birleştirme yap', goal: 1, reward: 150 },
+};
+
+/** Günün 3 görevi; aynı tarih için hep aynı set. */
+export function refreshQuests(state, date) {
+  if (state.quests.date === date) return;
+  let seed = [...date].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 2147483647, 7) || 1;
+  const pool = Object.keys(QUESTS);
+  const list = Array.from({ length: 3 }, () => {
+    seed = (seed * 16807) % 2147483647;
+    const [id] = pool.splice(seed % pool.length, 1);
+    return { id, count: 0, claimed: false };
+  });
+  state.quests = { date, list };
+}
+
+export function progress(state, id, amount) {
+  for (const q of state.quests.list) if (q.id === id) q.count = Math.min(QUESTS[id].goal, q.count + amount);
+}
+
+export function claimQuest(state, i) {
+  const q = state.quests.list[i];
+  if (!q || q.claimed || q.count < QUESTS[q.id].goal) return false;
+  q.claimed = true;
+  state.gold += QUESTS[q.id].reward;
+  return true;
+}
+
+export function collectionRewards(state) {
+  const species = Object.keys(state.discovered).length;
+  const make = (id, text, reward, done) => ({ id, text, reward, done, claimed: !!state.claimed[id] });
+  return [
+    ...[[5, 150], [10, 300], [20, 800], [30, 1500], [40, 4000]]
+      .map(([n, gold]) => make(`tur${n}`, `${n} farklı şampiyon aç`, gold, species >= n)),
+    ...[200, 400, 700, 1200, 2000, 3500, 8000]
+      .map((gold, i) => make(`nadirlik${i + 3}`, `İlk ${RARITIES[i + 3].name} şampiyonunu edin`, gold, state.bestRarity >= i + 3)),
+  ];
+}
+
+export function claimReward(state, id) {
+  const r = collectionRewards(state).find(x => x.id === id);
+  if (!r || !r.done || r.claimed) return false;
+  state.claimed[id] = true;
+  state.gold += r.reward;
+  return true;
 }

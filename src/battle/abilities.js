@@ -1,44 +1,11 @@
-// 20 yetenek. İmza: (battle, caster, foe, aim). Hasarlar caster.atk katsayısıdır.
-import { addProjectile, addZone, damage, heal, later, emit, startDash, dist, norm, ARENA, RADIUS } from './sim.js';
-
-const rotate = (v, a) => ({ x: v.x * Math.cos(a) - v.y * Math.sin(a), y: v.x * Math.sin(a) + v.y * Math.cos(a) });
-const clampX = x => Math.max(-ARENA.w + RADIUS, Math.min(ARENA.w - RADIUS, x));
-const clampY = y => Math.max(-ARENA.h + RADIUS, Math.min(ARENA.h - RADIUS, y));
-
-function shot(b, u, dir, speed, extra) {
-  return addProjectile(b, u, {
-    x: u.x + dir.x * 1.1, y: u.y + dir.y * 1.1, vx: dir.x * speed, vy: dir.y * speed, ...extra,
-  });
-}
-const hitFor = (mult, opts) => (b, p, foe) => damage(b, foe, p.owner.atk * mult, typeof opts === 'function' ? opts(p) : opts);
-
-/** Süre boyunca belli aralıklarla alan içindeki rakibe etki eder. */
-function ticking(interval, apply) {
-  return (b, z, dt, foe) => {
-    z.next -= dt;
-    if (z.next <= 0 && dist(z, foe) < z.r + RADIUS * 0.5) {
-      z.next = interval;
-      apply(b, z, foe);
-    }
-  };
-}
-const pull = (z, foe, strength, dt) => {
-  if (foe.invuln > 0 || foe.shield > 0) return;
-  const d = norm(z.x - foe.x, z.y - foe.y);
-  const move = Math.min(strength * dt, dist(z, foe));
-  foe.x = clampX(foe.x + d.x * move);
-  foe.y = clampY(foe.y + d.y * move);
-};
-function blast(b, owner, x, y, r, mult, opts = {}) {
-  const foe = b.sides[1 - owner.side].active;
-  emit(b, 'blast', { x, y, r, kind: opts.kind ?? 'fire' });
-  if (dist({ x, y }, foe) < r + RADIUS * 0.5) {
-    const d = norm(foe.x - x, foe.y - y);
-    damage(b, foe, owner.atk * mult, { stagger: opts.stagger ?? 0.15, knock: { x: d.x * 8, y: d.y * 8 } });
-  }
-}
+// 40 yetenek. İmza: (battle, caster, foe, aim). Hasarlar caster.atk katsayısıdır.
+import { addZone, damage, heal, later, emit, startDash, dist, norm, ARENA, RADIUS } from './sim.js';
+import { shot, hitFor, ticking, pull, blast, rotate, clampX, clampY } from './helpers.js';
+import { ABILITIES_2 } from './abilities2.js';
 
 export const ABILITIES = {
+  ...ABILITIES_2,
+
   alevtopu(b, u, foe, aim) {
     const boom = (bb, p) => blast(bb, p.owner, p.x, p.y, 2, 1.9);
     shot(b, u, aim, 13, { kind: 'fireball', r: 0.55, onHit: boom, onEnd: boom });
