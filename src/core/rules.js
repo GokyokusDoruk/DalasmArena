@@ -281,7 +281,7 @@ export function finishMatch(state, { won, hp, played, pickupGold = 0, counted = 
 }
 
 /** Rakip zorluk ayarı: son ligdeki ortalama derece ve yapay zekâ becerisi aralığı. */
-export const ENEMY = { grade: 6, skillMin: 0.08, skillMax: 0.82 };
+export const ENEMY = { grade: 5.6, skillMin: 0.08, skillMax: 0.74 };
 export const enemySkill = league => ENEMY.skillMin + (ENEMY.skillMax - ENEMY.skillMin) * ((league - 1) / (LEAGUE_COUNT - 1));
 
 /** Rakip gücü yalnızca ligden gelir; yalnızca açık kahramanları kullanır. */

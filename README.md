@@ -1,6 +1,6 @@
 # Arena Yaratıkları
 
-Yatay oynanan 3D arena dövüşü (Three.js). 40 şampiyon × 10 nadirlik × 4 element, 100 lig.
+Yatay oynanan 3D arena dövüşü (Three.js). 40 kahraman × 10 derece × 4 element, 4 kişilik kadro, 100 lig.
 
 ## Tarayıcıda çalıştırma
     npm install
