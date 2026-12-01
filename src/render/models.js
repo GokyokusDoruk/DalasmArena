@@ -1,5 +1,7 @@
-// Kodla kurulan low-poly yaratık modelleri. Hepsi +x yönüne bakar, ayakları y=0'dadır.
+// Kodla kurulan, yumuşak hatlı yaratık modelleri. Hepsi +x yönüne bakar, ayakları y=0'dadır.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPECIES_BY_ID, RARITIES } from '../core/data.js';
 import { buildSet2 } from './models2.js';
 
@@ -8,20 +10,38 @@ export function mat(color, { glow = 0, alpha = 1 } = {}) {
   const key = `${color}|${glow}|${alpha}`;
   if (!mats.has(key)) {
     mats.set(key, new THREE.MeshStandardMaterial({
-      color, flatShading: true, roughness: 0.75, metalness: 0.05,
+      color, flatShading: false, roughness: 0.62, metalness: 0.05,
       emissive: color, emissiveIntensity: glow, transparent: alpha < 1, opacity: alpha,
     }));
   }
   return mats.get(key);
 }
 
+/** Yumuşak hatlı taş: hafif engebeli, köşesiz küre. */
+function pebble() {
+  const geometry = new THREE.IcosahedronGeometry(0.5, 4);
+  geometry.deleteAttribute('normal');
+  geometry.deleteAttribute('uv');
+  const smooth = mergeVertices(geometry);
+  const p = smooth.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const bump = 1 + 0.07 * Math.sin(v.x * 11 + 1) * Math.sin(v.y * 13 + 2) * Math.sin(v.z * 9 + 3);
+    p.setXYZ(i, v.x * bump, v.y * bump, v.z * bump);
+  }
+  smooth.computeVertexNormals();
+  return smooth;
+}
+
 const GEO = {
-  box: new THREE.BoxGeometry(1, 1, 1),
-  ball: new THREE.IcosahedronGeometry(0.5, 1),
-  rock: new THREE.DodecahedronGeometry(0.5, 0),
-  cone: new THREE.ConeGeometry(0.5, 1, 6),
-  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 8),
-  torus: new THREE.TorusGeometry(0.5, 0.12, 6, 16),
+  box: new RoundedBoxGeometry(1, 1, 1, 4, 0.2),
+  ball: new THREE.SphereGeometry(0.5, 24, 18),
+  rock: pebble(),
+  cone: new THREE.ConeGeometry(0.5, 1, 20),
+  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 24),
+  torus: new THREE.TorusGeometry(0.5, 0.12, 14, 40),
+  // Kristaller bilerek keskin yüzlü kalır.
   crystal: new THREE.OctahedronGeometry(0.5, 0),
 };
 

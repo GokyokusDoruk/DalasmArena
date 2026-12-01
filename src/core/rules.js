@@ -7,6 +7,8 @@ export const DISCOUNT_PER_LEVEL = 0.05;
 export const LAB_CHANCE = [0.045, 0.04, 0.035, 0.03, 0.025, 0.02, 0.015, 0.01, 0.005];
 export const MIN_COUNTED_SECONDS = 20;
 export const COMBO_BONUS = { 2: 0.10, 3: 0.15, 4: 0.20 };
+// Tablodaki oranlara ek olarak herkese uygulanan +%5 nadirlik bonusu (1000 üzerinden puan).
+export const BASE_BONUS = 50;
 export const TEAM_SIZE = 4;
 export const MERGE_COUNT = 3;
 export const LEAGUE_COUNT = 100;
@@ -24,7 +26,7 @@ export const attack = f => SPECIES_BY_ID[f.species].atk * power(f);
 
 export function rarityWeights(centerLevel = 0) {
   const base = RARITIES.map(r => r.weight);
-  const bonus = 20 * centerLevel;
+  const bonus = BASE_BONUS + 20 * centerLevel;
   const upper = base.slice(2).reduce((a, b) => a + b, 0);
   return base.map((w, i) => (i === 0 ? w - bonus : i === 1 ? w : (w * (upper + bonus)) / upper));
 }
@@ -254,9 +256,18 @@ export function rollArena(state, rng) {
 
 /**
  * result: { won, hp: {uid: kalan can oranı 0..1}, played: [uid], pickupGold, counted }
- * counted=false: maç çok erken bırakıldı; bedava dövüşçü ve gelişim şansı yok.
+ * counted=false: maç çok erken bırakıldı. Yalnızca lig serisi bozulur; altın, can yenileme,
+ * XP, bedava dövüşçü, gelişim, görev ve mağaza/arena yenilemesi olmaz. Canlar maç öncesindeki
+ * gibi kalır, böylece art arda erken çıkışlar takımı oynanamaz hale getiremez.
  */
-export function finishMatch(state, { won, hp, played, pickupGold = 0, counted = true }, rng = Math.random) {
+export function finishMatch(state, { won, hp, played, pickupGold = 0, counted = true, stats = {} }, rng = Math.random) {
+  if (!counted) {
+    advanceLeague(state, false);
+    state.losses++;
+    state.inMatch = false;
+    return { gold: 0, xp: 0, freeFighter: null, promoted: false, unlocked: [], upgraded: [], pickupGold: 0 };
+  }
+  for (const [id, amount] of Object.entries(stats)) progress(state, id, amount);
   const heal = healFraction(state.centers.physio);
   const xp = won ? 60 : 30;
   for (const f of state.fighters) {
@@ -270,18 +281,19 @@ export function finishMatch(state, { won, hp, played, pickupGold = 0, counted = 
   state[won ? 'wins' : 'losses']++;
   const promoted = advanceLeague(state, won);
   const unlocked = promoted ? unlockedAt(state.league).map(h => h.id) : [];
-  const upgraded = counted ? trainLab(state, rng) : [];
+  const upgraded = trainLab(state, rng);
   state.inMatch = false;
   rollArena(state, rng);
   progress(state, 'play', 1);
   if (won) progress(state, 'win', 1);
-  const freeFighter = counted ? gain(state, rollFighter(state, rng, rarityWeights(state.centers.infra))) : null;
+  const freeFighter = gain(state, rollFighter(state, rng, rarityWeights(state.centers.infra)));
   refreshShop(state, rng);
   return { gold, xp, freeFighter, promoted, unlocked, upgraded, pickupGold };
 }
 
 /** Rakip zorluk ayarı: son ligdeki ortalama derece ve yapay zekâ becerisi aralığı. */
-export const ENEMY = { grade: 5.6, skillMin: 0.08, skillMax: 0.74 };
+// strength: rakibin can ve hasar çarpanı.
+export const ENEMY = { grade: 5.6, skillMin: 0.08, skillMax: 0.74, strength: 1.1 };
 export const enemySkill = league => ENEMY.skillMin + (ENEMY.skillMax - ENEMY.skillMin) * ((league - 1) / (LEAGUE_COUNT - 1));
 
 /** Rakip gücü yalnızca ligden gelir; yalnızca açık kahramanları kullanır. */

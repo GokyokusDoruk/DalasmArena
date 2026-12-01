@@ -248,7 +248,7 @@ const SCREENS = {
     </div>`;
   },
 
-  result(s, { won, gold, xp, freeFighter, healed, promoted, unlocked, upgraded, pickupGold }) {
+  result(s, { won, counted = true, gold, xp, freeFighter, healed, promoted, unlocked, upgraded, pickupGold }) {
     const league = promoted ? `<b class="good">LİG ${s.league}'E YÜKSELDİN!</b>`
       : won ? `Lig ${s.league}: ${s.leagueWins}/${R.LEAGUE_WINS}` : `<b class="bad">Lig ${s.league} serisi sıfırlandı</b>`;
     const newHeroes = unlocked.length ? `<h3>🔓 Yeni kahraman açıldı: artık mağazada ve ödüllerde çıkabilir</h3>
@@ -260,8 +260,9 @@ const SCREENS = {
     return `<div class="result">
       <h1 class="${won ? 'good' : 'bad'}">${won ? 'KAZANDIN!' : 'KAYBETTİN'}</h1>
       <p>${league}</p>
-      <p>+${gold} altın${pickupGold ? ` (${pickupGold} sahadan)` : ''} · sahaya çıkanlara ${xp} XP · tüm dövüşçüler %${healed} can yeniledi</p>
-      ${freeFighter ? '' : `<p class="warn">Maç ${R.MIN_COUNTED_SECONDS} saniyeden önce bırakıldı: bedava dövüşçü ve gelişim şansı verilmedi.</p>`}
+      ${counted
+        ? `<p>+${gold} altın${pickupGold ? ` (${pickupGold} sahadan)` : ''} · sahaya çıkanlara ${xp} XP · tüm dövüşçüler %${healed} can yeniledi</p>`
+        : `<p class="warn">Maç ${R.MIN_COUNTED_SECONDS} saniyeden önce bırakıldı: altın, can yenileme, XP, bedava dövüşçü ve gelişim şansı verilmedi.</p>`}
       ${newHeroes}
       <div class="grid offers">${rewards}</div>
       <div class="row"><button data-action="go" data-id="menu">Ana menü</button><button class="primary" data-action="fight" ${R.teamReady(s) ? '' : 'disabled'}>Sonraki dövüş</button></div>
@@ -298,7 +299,7 @@ export function describeRef(s, ref) {
     if (!offer) return null;
     const cost = R.price(s, offer);
     const why = offer.sold ? 'Satıldı' : s.gold < cost ? 'Altının yetmiyor' : '';
-    return { hero: offer, fighter: null, note: `Derecenin çıkma oranı ${pct(RARITIES[offer.rarity].weight / 10)}`, actions: [button(`Satın al · ${num(cost)} altın`, 'buy', rest[0], { primary: true, why })] };
+    return { hero: offer, fighter: null, note: `Derecenin çıkma oranı ${pct(R.rarityWeights(0)[offer.rarity] / 10)}`, actions: [button(`Satın al · ${num(cost)} altın`, 'buy', rest[0], { primary: true, why })] };
   }
   if (kind === 'stack') {
     const key = rest.join(':');

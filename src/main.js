@@ -44,7 +44,7 @@ function enterBattle(next, arenaElement) {
 function startFight() {
   const team = state.team.map(uid => R.byUid(state, uid));
   const arenaElement = state.nextArena;
-  const battle = createBattle(team, R.makeEnemyTeam(state), Math.random, { arenaElement });
+  const battle = createBattle(team, R.makeEnemyTeam(state), Math.random, { arenaElement, foeBoost: R.ENEMY.strength });
   const skill = R.enemySkill(state.league);
   state.inMatch = true;
   persist();
@@ -84,13 +84,12 @@ function endFight(forfeit = false) {
   const won = !forfeit && battle.winner === 0;
   const hp = Object.fromEntries(battle.sides[0].roster.map(u => [u.uid, u.hp / u.maxHp]));
   R.refreshQuests(state, today());
-  for (const [id, amount] of Object.entries(battle.stats)) R.progress(state, id, amount);
-  // Maç başlar başlamaz pes ederek bedava dövüşçü ve gelişim şansı toplanamaz.
+  // Maç başlar başlamaz pes ederek hiçbir şey toplanamaz.
   const counted = !(forfeit && battle.time < R.MIN_COUNTED_SECONDS);
-  const result = R.finishMatch(state, { won, hp, played: [...battle.played], pickupGold: battle.goldCollected, counted });
+  const result = R.finishMatch(state, { won, hp, played: [...battle.played], pickupGold: battle.goldCollected, counted, stats: battle.stats });
   persist();
   leaveBattle();
-  screens.show('result', { won, healed: Math.round(R.healFraction(state.centers.physio) * 100), ...result });
+  screens.show('result', { won, counted, healed: Math.round(R.healFraction(state.centers.physio) * 100), ...result });
   if (result.promoted) feedback.play('reward');
 }
 

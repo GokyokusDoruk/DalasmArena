@@ -109,3 +109,9 @@ Bu bölüm yukarıdakilerle çeliştiğinde geçerlidir.
 - Sekmeler: Element, Derece, Kahraman Nadirliği. Aynı tür+element+derece tek kart, xN; 3 ve üstü yanıp söner.
 - Her karta dokunmak detay penceresini açar: dövüş motoruyla dönen 3D yetenek önizlemesi, tekrar izle, bilgiler ve bağlama göre eylem düğmeleri.
 - Eski kayıt sıfırlanır.
+
+## Sürüm 4: denge ve görünüm
+- Erken pes (20 sn altı) yalnızca lig serisini sıfırlar: altın (sahadan toplanan dahil), can yenileme, XP, bedava dövüşçü, gelişim, görev ilerlemesi, mağaza ve arena yenilemesi yok; canlar maç öncesindeki gibi kalır (yapımcı kararı: kilitlenmeyi önler).
+- Rakibin canı ve hasarı her ligde x1,10 (öğretici hariç).
+- Temel nadirlik oranlarına +%5: 50/1000 puan Hurda'dan Seyrek ve üstüne orantılı (Sıradan değişmez); mağaza ve bedava dövüşçü, hem derece hem kahraman nadirliği. Altyapı bonusu bunun üstüne eklenir.
+- Karakterler yumuşak gölgeli, yuvarlatılmış geometriyle çizilir; kristaller keskin kalır.

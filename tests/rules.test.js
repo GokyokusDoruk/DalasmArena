@@ -19,18 +19,24 @@ describe('data', () => {
 });
 
 describe('rarity weights', () => {
-  it('level 10 moves 200 points from junk to tiers 3..10', () => {
+  it('base odds already move 50 points from junk to Seyrek and above', () => {
+    const w = R.rarityWeights(0);
+    expect([w[0], w[1]]).toEqual([250, 250]);
+    expect(w[2]).toBeCloseTo(160 * 500 / 450, 5);
+    expect(w[9]).toBeCloseTo(2 * 500 / 450, 5);
+  });
+  it('level 10 moves 200 more points from junk to tiers 3..10', () => {
     const w = R.rarityWeights(10);
-    expect(w[0]).toBe(100); expect(w[1]).toBe(250);
-    expect(w[9]).toBeCloseTo(2 * 650 / 450, 5);
+    expect(w[0]).toBe(50); expect(w[1]).toBe(250);
+    expect(w[9]).toBeCloseTo(2 * 700 / 450, 5);
     expect(w.reduce((a, b) => a + b)).toBeCloseTo(1000, 5);
     expect(R.rarityWeights(0).reduce((a, b) => a + b)).toBeCloseTo(1000, 5);
   });
   it('roll respects boundaries', () => {
     const w = R.rarityWeights(0);
     expect(R.rollRarity(w, () => 0)).toBe(0);
-    expect(R.rollRarity(w, () => 0.2999)).toBe(0);
-    expect(R.rollRarity(w, () => 0.3)).toBe(1);
+    expect(R.rollRarity(w, () => 0.2499)).toBe(0);
+    expect(R.rollRarity(w, () => 0.25)).toBe(1);
     expect(R.rollRarity(w, () => 0.9999)).toBe(9);
   });
 });
@@ -190,13 +196,19 @@ describe('development center', () => {
     R.labRemove(s, f.uid);
     expect(R.merge(s, 'korpence', 'ates', 0)).toBeTruthy();
   });
-  it('an early forfeit gives no free fighter and no training roll', () => {
+  it('an early forfeit gives nothing at all', () => {
     const { s, f } = setup(); R.labAdd(s, f.uid);
-    const n = s.fighters.length;
-    const r = end(s, () => 0, { counted: false });
-    expect(r.freeFighter).toBeNull();
-    expect(r.upgraded).toEqual([]);
-    expect([f.rarity, s.fighters.length]).toEqual([0, n]);
+    R.refreshQuests(s, '2026-12-01');
+    const [a, b] = s.fighters;
+    a.hp = 100;
+    s.league = 20; s.nextArena = 'su'; s.leagueWins = 6;
+    const snapshot = () => JSON.stringify({ gold: s.gold, fighters: s.fighters, shop: s.shop, quests: s.quests, arena: s.nextArena });
+    const before = snapshot();
+    const r = end(s, () => 0, { counted: false, hp: { [a.uid]: 0, [b.uid]: 0.2 }, played: [a.uid, b.uid], pickupGold: 40 });
+    expect(r).toMatchObject({ gold: 0, xp: 0, freeFighter: null, upgraded: [], pickupGold: 0 });
+    // Can, XP, altın, mağaza, görev ve arena maç öncesiyle aynı kalır.
+    expect(snapshot()).toBe(before);
+    expect([s.leagueWins, s.losses]).toEqual([0, 1]);
   });
 });
 

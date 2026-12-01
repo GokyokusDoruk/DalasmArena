@@ -42,11 +42,19 @@ function place(u) {
   u.y = 0;
 }
 
-/** options: { arenaElement, pickups } */
-export function createBattle(teamA, teamB, rng = Math.random, { arenaElement = null, pickups = true } = {}) {
+/** options: { arenaElement, pickups, foeBoost: rakibin can ve hasar çarpanı } */
+export function createBattle(teamA, teamB, rng = Math.random, { arenaElement = null, pickups = true, foeBoost = 1 } = {}) {
   const sides = [teamA, teamB].map((team, side) => {
     const combos = teamCombos(team);
     const roster = team.map((f, i) => toUnit(f, side, i, combos, arenaElement));
+    if (side === 1 && foeBoost !== 1) {
+      for (const u of roster) {
+        const ratio = u.hp / u.maxHp;
+        u.maxHp = Math.round(u.maxHp * foeBoost);
+        u.hp = Math.round(u.maxHp * ratio);
+        u.atk *= foeBoost;
+      }
+    }
     roster.forEach(place);
     return { roster, active: roster[0], combos };
   });

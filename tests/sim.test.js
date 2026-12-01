@@ -240,3 +240,16 @@ describe('new control effects', () => {
     expect(p.leap).toBeNull();
   });
 });
+
+describe('enemy boost', () => {
+  const make = foeBoost => createBattle([unit('korpence', 1)], [unit('kayaomuz', 2, 'su')], seq(3), { pickups: false, foeBoost });
+  it('raises only the enemy hp and attack by 10%', () => {
+    const [p, e] = make(1).sides.map(s => s.active);
+    const [bp, be] = make(1.1).sides.map(s => s.active);
+    expect([bp.maxHp, bp.atk]).toEqual([p.maxHp, p.atk]);
+    expect(be.maxHp).toBe(Math.round(e.maxHp * 1.1));
+    expect(be.hp).toBe(be.maxHp);
+    expect(be.atk).toBeCloseTo(e.atk * 1.1);
+    expect(be.speed).toBe(e.speed);
+  });
+});
