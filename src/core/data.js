@@ -18,7 +18,7 @@ const S = (id, name, hp, atk, speed, color, color2, [aid, aname, cd, desc]) =>
 
 export const SPECIES = [
   S('korpence', 'Körpençe', 520, 52, 6.0, 0xe8572a, 0xffc04d, ['alevtopu', 'Alev Topu', 4, 'Çarpınca patlayan ateş topu']),
-  S('dalgakabuk', 'Dalgakabuk', 640, 46, 5.0, 0x2f7fd8, 0xbfe8ff, ['gelgit', 'Gelgit Duvarı', 6, 'Geniş dalga rakibi geri iter']),
+  S('dalgakabuk', 'Dalgakabuk', 640, 46, 5.0, 0x2ba6a0, 0xffb08a, ['gelgit', 'Gelgit Duvarı', 6, 'Geniş dalga rakibi geri iter']),
   S('dikensirt', 'Dikensırt', 580, 48, 5.4, 0x4f9a3b, 0xd8e87a, ['dikenyagmuru', 'Diken Yağmuru', 4.5, 'Yelpaze halinde 7 diken']),
   S('isikboynuz', 'Işıkboynuz', 500, 56, 5.8, 0xf2e9ff, 0xff7ad9, ['isinhuzmesi', 'Işın Huzmesi', 7, 'Kısa şarjdan sonra dev ışın']),
   S('kayaomuz', 'Kayaomuz', 760, 50, 4.2, 0x8d7b66, 0xc9b79c, ['yersarsintisi', 'Yer Sarsıntısı', 7, 'Çevreye yayılan şok halkası']),
@@ -31,7 +31,7 @@ export const SPECIES = [
   S('barutgaga', 'Barutgaga', 520, 54, 5.8, 0x333842, 0xffb000, ['mayin', 'Mayın Tuzağı', 3.5, 'Yere patlayıcı mayın bırakır']),
   S('batakgoz', 'Bataklıkgöz', 620, 48, 4.8, 0x6d8f2f, 0xb44ad1, ['zehirbulutu', 'Zehir Bulutu', 7, 'Rakibin üstüne zehir bulutu']),
   S('buzdisi', 'Buzdişi', 600, 50, 5.4, 0xa8e4f5, 0x3a78c2, ['ayazsolugu', 'Ayaz Soluğu', 5, 'Yavaşlatan buz konisi']),
-  S('voltatik', 'Voltatik', 470, 54, 6.6, 0xffd91f, 0x3b3b52, ['yildirim', 'Yıldırım Hattı', 6, 'İlerleyen yıldırımlar sersemletir']),
+  S('voltatik', 'Voltatik', 470, 54, 6.6, 0x4a55b8, 0xdfe4ff, ['yildirim', 'Yıldırım Hattı', 6, 'İlerleyen yıldırımlar sersemletir']),
   S('firtinaci', 'Fırtınacı', 540, 50, 5.8, 0xc7d6df, 0x4f6d8a, ['hortum', 'Hortum', 7, 'Rakibi içine çeken gezgin hortum']),
   S('yuvarzirh', 'Yuvarzırh', 680, 50, 5.0, 0xc97f3f, 0x5a3b28, ['yuvarlanma', 'Dev Yuvarlanma', 6, 'Uzun ve güçlü yuvarlanma saldırısı']),
   S('sarmasik', 'Sarmaşıkkol', 600, 48, 5.2, 0x2e7d52, 0xe94f64, ['sarmasikkanca', 'Sarmaşık Kanca', 5.5, 'Rakibi yakalayıp kendine çeker']),

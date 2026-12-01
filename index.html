@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Arena Yaratıkları</title>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <div id="hud" class="hidden">
+    <div class="top">
+      <div class="side left"><div class="name"></div><div class="hp"><i></i><span></span></div><div class="roster"></div></div>
+      <button id="btn-pause" aria-label="Duraklat">❚❚</button>
+      <div class="side right"><div class="name"></div><div class="hp"><i></i><span></span></div><div class="roster"></div></div>
+    </div>
+    <div class="floaters"></div>
+    <div class="banner"></div>
+    <div id="dpad">
+      <i data-dir="up">▲</i><i data-dir="left">◀</i><i data-dir="right">▶</i><i data-dir="down">▼</i>
+    </div>
+    <button id="btn-dash" class="action"><span class="label">ATIL</span></button>
+    <button id="btn-skill" class="action"><span class="label">YETENEK</span></button>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <h2>Duraklatıldı</h2>
+    <button id="btn-resume" class="primary">Devam et</button>
+    <button id="btn-forfeit">Pes et</button>
+  </div>
+
+  <div id="screens"></div>
+
+  <div id="rotate" class="overlay"><div class="phone">📱</div><h2>Telefonu yatay çevir</h2></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
