@@ -81,3 +81,31 @@ Bu bölüm yukarıdakilerle çeliştiğinde geçerlidir.
 - Günlük görevler: cihaz tarihine göre günde 3 görev, altın ödüllü.
 - Koleksiyon ödülleri: açılan tür sayısı (5,10,20,30,40) ve ulaşılan nadirlik (Nadir…Kozmik) için bir kerelik altın.
 - Eski kayıt (sürüm 1) sıfırlanır.
+
+## Sürüm 3: kahraman nadirliği, 4'lü kadro, yeni merkezler
+Bu bölüm yukarıdakilerle çeliştiğinde geçerlidir.
+
+### İki nadirlik
+- Derece (dövüşçü örneği): birleştirme ve gelişimle yükselir. Güç 1.0→2.0: 1.0, 1.08, 1.17, 1.26, 1.36, 1.47, 1.59, 1.71, 1.85, 2.0. Fiyat: 40, 70, 120, 200, 320, 500, 800, 1300, 2500, 6000.
+- Kahraman nadirliği (türe sabit, her kademede 4 tür): güç çarpanı 1.0→1.6 (1.0, 1.05, 1.1, 1.16, 1.22, 1.28, 1.35, 1.43, 1.51, 1.6), fiyat çarpanı 1→3 (1, 1.15, 1.3, 1.5, 1.7, 1.9, 2.15, 2.4, 2.7, 3).
+- Düşme: önce kahraman nadirliği (açık türü olan kademeler arasından ağırlıkla), sonra o kademedeki açık türlerden eşit; derece ayrıca ağırlıkla; element eşit.
+- Görünüm: derece sözcüğü derece rengi, tür adı kahraman nadirliği rengi, gövde kahraman nadirliği rengi, zemin halkası ve parıltılar derece rengi, element simgesi sol üstte.
+
+### Kilitler
+- Lig 1: Hurda ve Sıradan (8 tür). Lig 2–40 çift ligler: Seyrek→Efsanevi birer tür. 41–48 birer tür (Mitik, Kadim), 49 ve 50'de ikişer Kozmik.
+- Kilitli tür mağazada, bedava ödülde, başlangıçta ve rakipte çıkmaz. Albümde yeteneği izlenebilir.
+
+### Takım ve kombo
+- 4 kişilik kadro, sahada bire bir; rakip de 4. Aynı elementten 2/3/4 → %10/%15/%20 (Hava: kritik şansına puan olarak). Birden fazla kombo birlikte işler.
+
+### Merkezler (bedel: 300 × hedef seviye)
+- Kahraman Altyapısı (10): sayılan her maç sonu 1 bedava dövüşçü; seviye başına 20/1000 puan Hurda'dan üst kademelere (Sıradan sabit), hem kahraman nadirliği hem derece için. Mağazayı etkilemez.
+- Pazarlık (10): seviye başına mağaza fiyatı -%5.
+- Geliştirme (5): seviye = yuva. Yuvadaki dövüşçü takıma giremez, birleştirmede sayılmaz. Sayılan her maçta (mağlubiyet dahil) derece atlama şansı: %4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5. Çıkarılana kadar kalır; Kozmik'e şans yok.
+- Fizyoterapi (10): değişmedi; yuvadakiler de iyileşir.
+- 20 saniyeden önce pes edilen maç "sayılmaz": bedava dövüşçü ve gelişim şansı yoktur.
+
+### Koleksiyon ve detay
+- Sekmeler: Element, Derece, Kahraman Nadirliği. Aynı tür+element+derece tek kart, xN; 3 ve üstü yanıp söner.
+- Her karta dokunmak detay penceresini açar: dövüş motoruyla dönen 3D yetenek önizlemesi, tekrar izle, bilgiler ve bağlama göre eylem düğmeleri.
+- Eski kayıt sıfırlanır.

@@ -9,6 +9,7 @@ import { createFeedback } from './ui/audio.js';
 import { createTutorial, updateTutorial, TUTORIAL_STEPS } from './ui/tutorial.js';
 import { Hud } from './ui/hud.js';
 import { Screens, today } from './ui/screens.js';
+import { Detail } from './ui/detail.js';
 
 const $ = sel => document.querySelector(sel);
 const storage = (() => { try { return window.localStorage; } catch { return { getItem: () => null, setItem() {} }; } })();
@@ -22,7 +23,8 @@ const view = new BattleView($('#stage'));
 const hud = new Hud($('#hud'));
 const controls = createControls($('#dpad'), $('#btn-dash'), $('#btn-skill'));
 const feedback = createFeedback(() => state.settings);
-const screens = new Screens($('#screens'), { state: () => state, persist, startFight, startTutorial, feedback });
+const detail = new Detail($('#detail'), feedback);
+const screens = new Screens($('#screens'), { state: () => state, persist, startFight, startTutorial, feedback, detail });
 
 let match = null; // { battle, ai, tutorial, paused, ending }
 
@@ -43,7 +45,7 @@ function startFight() {
   const team = state.team.map(uid => R.byUid(state, uid));
   const arenaElement = state.nextArena;
   const battle = createBattle(team, R.makeEnemyTeam(state), Math.random, { arenaElement });
-  const skill = 0.08 + 0.74 * ((state.league - 1) / (R.LEAGUE_COUNT - 1));
+  const skill = R.enemySkill(state.league);
   state.inMatch = true;
   persist();
   enterBattle({ battle, ai: createAi(Math.random, skill), tutorial: null }, arenaElement);
@@ -83,7 +85,9 @@ function endFight(forfeit = false) {
   const hp = Object.fromEntries(battle.sides[0].roster.map(u => [u.uid, u.hp / u.maxHp]));
   R.refreshQuests(state, today());
   for (const [id, amount] of Object.entries(battle.stats)) R.progress(state, id, amount);
-  const result = R.finishMatch(state, { won, hp, played: [...battle.played], pickupGold: battle.goldCollected });
+  // Maç başlar başlamaz pes ederek bedava dövüşçü ve gelişim şansı toplanamaz.
+  const counted = !(forfeit && battle.time < R.MIN_COUNTED_SECONDS);
+  const result = R.finishMatch(state, { won, hp, played: [...battle.played], pickupGold: battle.goldCollected, counted });
   persist();
   leaveBattle();
   screens.show('result', { won, healed: Math.round(R.healFraction(state.centers.physio) * 100), ...result });
@@ -105,7 +109,11 @@ $('#btn-resume').addEventListener('click', () => setPaused(false));
 $('#btn-forfeit').addEventListener('click', () => endFight(true));
 $('#btn-skip').addEventListener('click', endTutorial);
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
-window.addEventListener('keydown', e => { if (e.code === 'Escape' && match) setPaused(!match.paused); });
+window.addEventListener('keydown', e => {
+  if (e.code !== 'Escape') return;
+  if (match) setPaused(!match.paused);
+  else detail.close();
+});
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 const IDLE = { x: 0, y: 0, dash: false, skill: false };

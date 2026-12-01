@@ -352,12 +352,13 @@ export function buildModel(speciesId, rarity = 0) {
   root.add(body);
   const parts = { legs: [], tail: [], wings: [], claws: [], spin: [], float: false };
   BUILD[speciesId](body, parts, mat(sp.color), mat(sp.color2));
-  // Gövdenin tamamı nadirlik rengini alır; gözler olduğu gibi kalır.
+  // Gövdenin tamamı kahramanın kendi nadirlik rengini alır; gözler olduğu gibi kalır.
+  // Halka ve parıltılar ise dövüşçünün derecesini (rarity) gösterir.
   const cosmic = [];
   body.traverse(o => {
     if (!o.isMesh || o.userData.keep) return;
-    o.material = tinted(o.material, rarity);
-    if (rarity === 9) {
+    o.material = tinted(o.material, sp.tier);
+    if (sp.tier === 9) {
       o.material = o.material.clone();
       cosmic.push({ material: o.material, offset: o.position.y * 0.13 + o.position.x * 0.07, lightness: o.material.color.getHSL({}).l });
     }
@@ -409,13 +410,13 @@ export function animateModel(model, time, { moving = false, dashing = false, rol
     body.rotation.z = dashing ? -0.38 : 0;
   }
   body.rotation.x = stagger ? Math.sin(time * 28) * 0.18 : 0;
+  const hue = (time * 0.25) % 1;
   if (rarity === 9) {
-    const hue = (time * 0.25) % 1;
     P.ring?.material.color.setHSL(hue, 1, 0.65);
     P.sparkle?.color.setHSL((hue + 0.3) % 1, 1, 0.7);
-    for (const c of P.cosmic) {
-      c.material.color.setHSL((hue + c.offset) % 1, 0.85, c.lightness);
-      c.material.emissive.copy(c.material.color);
-    }
+  }
+  for (const c of P.cosmic) {
+    c.material.color.setHSL((hue + c.offset) % 1, 0.85, c.lightness);
+    c.material.emissive.copy(c.material.color);
   }
 }

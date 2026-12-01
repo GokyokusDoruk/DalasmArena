@@ -1,15 +1,16 @@
-const R = (name, color, weight, power, price) => ({ name, color, weight, power, price });
+// Aynı 10 kademe hem dövüşçünün derecesi hem de kahramanın kendi nadirliği için kullanılır.
+const R = (name, color, weight, power, price, heroPower, heroPrice) => ({ name, color, weight, power, price, heroPower, heroPrice });
 export const RARITIES = [
-  R('Hurda', '#8a8178', 300, 1.00, 40),
-  R('Sıradan', '#e6e6e6', 250, 1.12, 80),
-  R('Seyrek', '#5fd35f', 160, 1.26, 160),
-  R('Nadir', '#3d9bff', 100, 1.43, 300),
-  R('Üstün', '#2fe0d0', 75, 1.62, 550),
-  R('Destansı', '#b463ff', 50, 1.84, 1000),
-  R('Efsanevi', '#ff9a1f', 35, 2.10, 1800),
-  R('Mitik', '#ff4d6d', 20, 2.40, 3500),
-  R('Kadim', '#ffd84a', 8, 2.77, 7500),
-  R('Kozmik', '#ff6bf0', 2, 3.20, 18000),
+  R('Hurda', '#8a8178', 300, 1.00, 40, 1.0, 1),
+  R('Sıradan', '#e6e6e6', 250, 1.08, 70, 1.05, 1.15),
+  R('Seyrek', '#5fd35f', 160, 1.17, 120, 1.1, 1.3),
+  R('Nadir', '#3d9bff', 100, 1.26, 200, 1.16, 1.5),
+  R('Üstün', '#2fe0d0', 75, 1.36, 320, 1.22, 1.7),
+  R('Destansı', '#b463ff', 50, 1.47, 500, 1.28, 1.9),
+  R('Efsanevi', '#ff9a1f', 35, 1.59, 800, 1.35, 2.15),
+  R('Mitik', '#ff4d6d', 20, 1.71, 1300, 1.43, 2.4),
+  R('Kadim', '#ffd84a', 8, 1.85, 2500, 1.51, 2.7),
+  R('Kozmik', '#ff6bf0', 2, 2.00, 6000, 1.6, 3),
 ];
 
 // Arena zinciri: her element "beats" alanındaki elementi zayıflatır.
@@ -67,5 +68,27 @@ export const SPECIES = [
   S('kristalsirt', 'Kristalsırt', 580, 52, 5.0, 0x26c6da, 0xe1bee7, ['kristalizi', 'Kristal İzi', 6, 'Rakibi kovalayan kristaller']),
   S('keskintuy', 'Keskintüy', 480, 56, 6.4, 0x263238, 0xffab00, ['infaz', 'Son Pençe', 5, 'Canı azalana daha sert vurur']),
 ];
+
+// Kahramanın kendi nadirliği: her kademede 4 tür. Sıra, ligde açılma sırasıdır.
+export const HERO_TIERS = [
+  ['korpence', 'dikensirt', 'aykanat', 'barutgaga'],
+  ['dalgakabuk', 'batakgoz', 'voltatik', 'yuvarzirh'],
+  ['buzdisi', 'bicerpence', 'sarmasik', 'sektirgen'],
+  ['kayaomuz', 'ruhfeneri', 'firtinaci', 'kopukbas'],
+  ['golgekuyruk', 'celikzirh', 'goksicrar', 'kumyutan'],
+  ['ciceksirin', 'aynacan', 'gurleyen', 'miknatisbas'],
+  ['goktasi', 'takasci', 'sulukdis', 'kuleci'],
+  ['isikboynuz', 'devfidan', 'kazici', 'kristalsirt'],
+  ['kiskactas', 'muhurcu', 'piriltili', 'carkgoz'],
+  ['boslukgoz', 'zamankurdu', 'saatbocegi', 'keskintuy'],
+];
+
+// Kozmik kahramanlar 49 ve 50. ligde ikişer ikişer açılır.
+const LATE = [41, 42, 43, 44, 45, 46, 47, 48, 49, 49, 50, 50];
+HERO_TIERS.flat().forEach((id, i) => {
+  const hero = SPECIES.find(s => s.id === id);
+  hero.tier = Math.floor(i / 4);
+  hero.unlock = i < 8 ? 1 : i < 28 ? (i - 7) * 2 : LATE[i - 28];
+});
 
 export const SPECIES_BY_ID = Object.fromEntries(SPECIES.map(s => [s.id, s]));

@@ -20,15 +20,16 @@ export const PICKUP = { every: 10, radius: 0.7, heal: 0.15, powerTime: 8, gold: 
 function toUnit(f, side, index, combos, arena) {
   const base = maxHp(f);
   const factor = arenaFactor(arena, f.element);
-  const max = Math.round(base * factor * (combos.has('toprak') ? 1.2 : 1));
+  const bonus = id => combos.get(id) ?? 0;
+  const max = Math.round(base * factor * (1 + bonus('toprak')));
   return {
     uid: f.uid, species: f.species, element: f.element, rarity: f.rarity, level: f.level, side, index,
     maxHp: max, hp: Math.round(max * Math.min(1, f.hp / base)),
     atk: attack(f) * factor, speed: SPECIES_BY_ID[f.species].speed * factor,
     arenaFactor: factor,
-    dealt: combos.has('ates') ? 1.2 : 1,
-    taken: combos.has('su') ? 0.8 : 1,
-    crit: combos.has('hava') ? 0.3 : 0.1,
+    dealt: 1 + bonus('ates'),
+    taken: 1 - bonus('su'),
+    crit: 0.1 + bonus('hava'),
     x: 0, y: 0, dir: { x: side ? -1 : 1, y: 0 }, moving: false,
     dash: null, dashCd: 0, skillCd: 1, stagger: 0, slow: 0, shield: 0, invuln: 0, casting: 0,
     air: 0, hidden: false, leap: null, root: 0, power: 0, giant: 0, vuln: 0, bubble: 0, frozen: 0,

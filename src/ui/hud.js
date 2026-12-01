@@ -1,6 +1,7 @@
-import { SPECIES_BY_ID, RARITIES, ELEMENT_BY_ID } from '../core/data.js';
+import { SPECIES_BY_ID, ELEMENT_BY_ID } from '../core/data.js';
 import { DASH } from '../battle/sim.js';
 import { portrait } from '../render/scene.js';
+import { nameHtml } from './names.js';
 
 const el = (cls, parent, text = '') => {
   const d = document.createElement('div');
@@ -67,12 +68,10 @@ export class Hud {
     battle.sides.forEach((s, i) => {
       const ui = this.sides[i];
       const u = s.active;
-      const sp = SPECIES_BY_ID[u.species];
       const key = `${u.uid}:${s.roster.map(r => (r.hp > 0 ? 1 : 0)).join('')}`;
       if (ui.key !== key) {
         ui.key = key;
-        ui.name.textContent = `${ELEMENT_BY_ID[u.element].icon} ${RARITIES[u.rarity].name} ${sp.name} · Sv ${u.level}`;
-        ui.name.style.color = RARITIES[u.rarity].color;
+        ui.name.innerHTML = `${ELEMENT_BY_ID[u.element].icon} ${nameHtml(u)} · Sv ${u.level}`;
         ui.roster.textContent = '';
         for (const r of s.roster) {
           const img = document.createElement('img');
@@ -87,7 +86,7 @@ export class Hud {
       ui.fill.className = ratio > 0.5 ? '' : ratio > 0.22 ? 'mid' : 'low';
       ui.num.textContent = `${Math.ceil(u.hp)} / ${u.maxHp}`;
       const buffs = [
-        ...[...s.combos].map(id => `${ELEMENT_BY_ID[id].icon} kombo`),
+        ...[...s.combos].map(([id, bonus]) => `${ELEMENT_BY_ID[id].icon} %${Math.round(bonus * 100)}`),
         u.arenaFactor > 1 ? 'arena ▲' : u.arenaFactor < 1 ? 'arena ▼' : '',
         u.power > 0 ? `güç ${Math.ceil(u.power)}sn` : '',
         u.vuln > 0 ? 'mühürlü' : '',

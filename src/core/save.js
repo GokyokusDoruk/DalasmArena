@@ -7,11 +7,11 @@ const validEntry = e => Boolean(e && SPECIES_BY_ID[e.species] && ELEMENT_BY_ID[e
 
 function valid(s) {
   return Boolean(
-    s && s.v === 2 && Number.isFinite(s.gold) && Number.isFinite(s.nextUid) &&
+    s && s.v === 3 && Number.isFinite(s.gold) && Number.isFinite(s.nextUid) &&
     Array.isArray(s.fighters) && s.fighters.length > 0 &&
     s.fighters.every(f => validEntry(f) && Number.isFinite(f.hp) && f.level >= 1) &&
     Array.isArray(s.team) && Array.isArray(s.shop) && s.shop.every(validEntry) &&
-    Number.isFinite(s.centers?.fighter) && Number.isFinite(s.centers?.physio) &&
+    ['infra', 'bargain', 'lab', 'physio'].every(k => Number.isFinite(s.centers?.[k])) && Array.isArray(s.lab) &&
     Number.isFinite(s.league) && Number.isFinite(s.leagueWins) &&
     s.discovered && s.claimed && s.settings && Array.isArray(s.quests?.list),
   );

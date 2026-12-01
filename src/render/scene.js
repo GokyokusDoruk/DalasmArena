@@ -73,8 +73,9 @@ function arena(scene) {
 }
 
 export class BattleView {
-  constructor(container) {
+  constructor(container, { zoom = 1 } = {}) {
     this.container = container;
+    this.zoom = zoom;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -102,7 +103,7 @@ export class BattleView {
     this.camera.aspect = w / h;
     // Arena her yatay oranda tamamen görünsün.
     const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    this.distance = Math.max((ARENA.w + 1.6) / (half * this.camera.aspect), (ARENA.h + 1.8) / half * 0.86);
+    this.distance = this.zoom * Math.max((ARENA.w + 1.6) / (half * this.camera.aspect), (ARENA.h + 1.8) / half * 0.86);
     this.camera.updateProjectionMatrix();
   }
 

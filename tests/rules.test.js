@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as R from '../src/core/rules.js';
-import { SPECIES, RARITIES, ELEMENTS } from '../src/core/data.js';
+import { SPECIES, SPECIES_BY_ID, RARITIES, ELEMENTS, HERO_TIERS } from '../src/core/data.js';
 import { load, save, KEY } from '../src/core/save.js';
 
 const seq = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -19,10 +19,10 @@ describe('data', () => {
 });
 
 describe('rarity weights', () => {
-  it('level 10 moves 100 points from junk to tiers 3..10', () => {
+  it('level 10 moves 200 points from junk to tiers 3..10', () => {
     const w = R.rarityWeights(10);
-    expect(w[0]).toBe(200); expect(w[1]).toBe(250);
-    expect(w[9]).toBeCloseTo(2 * 550 / 450, 5);
+    expect(w[0]).toBe(100); expect(w[1]).toBe(250);
+    expect(w[9]).toBeCloseTo(2 * 650 / 450, 5);
     expect(w.reduce((a, b) => a + b)).toBeCloseTo(1000, 5);
     expect(R.rarityWeights(0).reduce((a, b) => a + b)).toBeCloseTo(1000, 5);
   });
@@ -36,14 +36,15 @@ describe('rarity weights', () => {
 });
 
 describe('new game', () => {
-  it('3 distinct common starters in team, 200 gold, 3 offers', () => {
+  it('4 distinct open Sıradan starters in team, 200 gold, 3 offers', () => {
     const s = R.newGame(seq());
     expect(s.gold).toBe(200);
-    expect(s.fighters.length).toBe(3);
-    expect(new Set(s.fighters.map(f => f.species)).size).toBe(3);
+    expect(s.fighters.length).toBe(4);
+    expect(new Set(s.fighters.map(f => f.species)).size).toBe(4);
+    expect(s.fighters.every(f => SPECIES_BY_ID[f.species].unlock === 1)).toBe(true);
     expect(s.fighters.every(f => f.rarity === 1 && f.element && f.hp === R.maxHp(f))).toBe(true);
     expect([s.league, s.leagueWins, s.nextArena]).toEqual([1, 0, null]);
-    expect(s.team.length).toBe(3);
+    expect(s.team.length).toBe(4);
     expect(s.shop.length).toBe(3);
   });
 });
@@ -94,13 +95,108 @@ describe('shop', () => {
 });
 
 describe('centers', () => {
-  it('upgrade costs 300*target and caps at 10', () => {
+  it('upgrade costs 300*target; lab caps at 5, others at 10', () => {
     const s = R.newGame(seq()); s.gold = 100000;
     expect(R.upgrade(s, 'physio')).toBe(true);
     expect(s.gold).toBe(99700);
     for (let i = 0; i < 20; i++) R.upgrade(s, 'physio');
     expect(s.centers.physio).toBe(10);
     expect(s.gold).toBe(100000 - 300 * 55);
+    for (let i = 0; i < 20; i++) R.upgrade(s, 'lab');
+    expect(s.centers.lab).toBe(5);
+  });
+  it('bargain center cuts the shop price 5% per level', () => {
+    const s = R.newGame(seq());
+    const offer = { species: 'korpence', element: 'su', rarity: 3, sold: false };
+    expect(R.price(s, offer)).toBe(200);
+    s.centers.bargain = 10;
+    expect(R.price(s, offer)).toBe(100);
+    s.shop[0] = offer; s.gold = 100;
+    expect(R.buy(s, 0)).toBeTruthy();
+    expect(s.gold).toBe(0);
+  });
+});
+
+describe('hero rarity and unlocks', () => {
+  it('4 heroes per tier, stronger and pricier tiers', () => {
+    expect(HERO_TIERS.length).toBe(10);
+    expect(new Set(HERO_TIERS.flat()).size).toBe(40);
+    for (let t = 0; t < 10; t++) expect(SPECIES.filter(s => s.tier === t).length).toBe(4);
+    const low = { species: HERO_TIERS[0][0], rarity: 9, level: 1 }, high = { species: HERO_TIERS[9][0], rarity: 9, level: 1 };
+    expect(R.power(low)).toBeCloseTo(2);
+    expect(R.power(high)).toBeCloseTo(3.2);
+    const s = R.newGame(seq());
+    expect(R.price(s, high)).toBe(18000);
+  });
+  it('8 open at start, everything open at league 50, one new hero on every even league up to 40', () => {
+    expect(R.unlockedSpecies(1).length).toBe(8);
+    expect(R.unlockedSpecies(49).length).toBe(38);
+    expect(R.unlockedSpecies(50).length).toBe(40);
+    for (let l = 2; l <= 40; l += 2) expect(R.unlockedAt(l).length).toBe(1);
+  });
+  it('locked heroes never drop, appear in the shop or fight you', () => {
+    const s = R.newGame(seq());
+    for (const league of [1, 7, 33]) {
+      s.league = league;
+      const rng = seq(league * 101);
+      for (let i = 0; i < 400; i++) {
+        R.refreshShop(s, rng);
+        const drops = [...s.shop, R.rollFighter(s, rng, R.rarityWeights(10)), ...R.makeEnemyTeam(s, rng)];
+        for (const d of drops) expect(SPECIES_BY_ID[d.species].unlock).toBeLessThanOrEqual(league);
+      }
+    }
+  });
+  it('promotion reports the newly opened hero', () => {
+    const s = R.newGame(seq()); s.leagueWins = 9;
+    const r = R.finishMatch(s, { won: true, hp: {}, played: [] }, seq());
+    expect(r.unlocked).toEqual([HERO_TIERS[2][0]]);
+  });
+});
+
+describe('development center', () => {
+  const setup = () => {
+    const s = R.newGame(seq());
+    const f = add(s, 'korpence', 0);
+    s.centers.lab = 1;
+    return { s, f };
+  };
+  const end = (s, rng, extra = {}) => R.finishMatch(s, { won: false, hp: {}, played: [], ...extra }, rng);
+  it('needs a free slot, a non-team, non-cosmic fighter', () => {
+    const { s, f } = setup();
+    expect(R.labAdd(s, s.team[0])).toBe(false);
+    expect(R.labAdd(s, add(s, 'korpence', 9).uid)).toBe(false);
+    expect(R.labAdd(s, f.uid)).toBe(true);
+    expect(R.labAdd(s, add(s, 'korpence', 0).uid)).toBe(false);
+    R.removeFromTeam(s, s.team[3]);
+    expect(R.addToTeam(s, f.uid)).toBe(false);
+  });
+  it('upgrades on a lucky roll, also after a loss, and stays inside', () => {
+    const { s, f } = setup(); R.labAdd(s, f.uid);
+    const r = end(s, () => 0.044);
+    expect(f.rarity).toBe(1);
+    expect(r.upgraded).toEqual([f]);
+    expect(s.lab).toEqual([f.uid]);
+    expect(f.hp).toBe(R.maxHp(f));
+    end(s, () => 0.044);
+    expect(f.rarity).toBe(1);
+    end(s, () => 0.039);
+    expect(f.rarity).toBe(2);
+  });
+  it('lab fighters are not merge material', () => {
+    const { s, f } = setup(); R.labAdd(s, f.uid);
+    add(s, 'korpence', 0); add(s, 'korpence', 0);
+    expect(R.merge(s, 'korpence', 'ates', 0)).toBeNull();
+    expect(R.mergeGroups(s)).toEqual([]);
+    R.labRemove(s, f.uid);
+    expect(R.merge(s, 'korpence', 'ates', 0)).toBeTruthy();
+  });
+  it('an early forfeit gives no free fighter and no training roll', () => {
+    const { s, f } = setup(); R.labAdd(s, f.uid);
+    const n = s.fighters.length;
+    const r = end(s, () => 0, { counted: false });
+    expect(r.freeFighter).toBeNull();
+    expect(r.upgraded).toEqual([]);
+    expect([f.rarity, s.fighters.length]).toEqual([0, n]);
   });
 });
 
@@ -147,8 +243,8 @@ describe('save', () => {
     const st = mem(), s = R.newGame(seq()); s.gold = 999; save(st, s);
     expect(load(st, seq()).gold).toBe(999);
   });
-  it('a version 1 save is reset', () => {
-    const s = R.newGame(seq()); s.v = 1; s.gold = 999;
+  it('an older save is reset', () => {
+    const s = R.newGame(seq()); s.v = 2; s.gold = 999;
     expect(load(mem({ [KEY]: JSON.stringify(s) }), seq()).gold).toBe(200);
   });
   it('closing mid match restarts the league counter', () => {
@@ -156,7 +252,7 @@ describe('save', () => {
     expect(load(st, seq())).toMatchObject({ leagueWins: 0, inMatch: false });
   });
   it('corrupt or old data gives a new game', () => {
-    for (const bad of ['{{', 'null', '{"gold":5}', JSON.stringify({ v: 2, gold: 1, fighters: [{ species: 'yok' }], team: [], shop: [], centers: {} })])
+    for (const bad of ['{{', 'null', '{"gold":5}', JSON.stringify({ v: 3, gold: 1, fighters: [{ species: 'yok' }], team: [], shop: [], centers: {} })])
       expect(load(mem({ [KEY]: bad }), seq()).gold).toBe(200);
   });
 });
@@ -195,7 +291,7 @@ describe('enemy team', () => {
       s.league = league; let r = 0, l = 0, n = 0;
       for (let i = 1; i < 40; i++) {
         const e = R.makeEnemyTeam(s, seq(i * 13));
-        expect(new Set(e.map(f => f.species)).size).toBe(3);
+        expect(new Set(e.map(f => f.species)).size).toBe(4);
         for (const f of e) { r += f.rarity; l += f.level; n++; expect(f.hp).toBe(R.maxHp(f)); expect(f.element).toBeTruthy(); }
       }
       return [r / n, l / n];
@@ -208,9 +304,13 @@ describe('enemy team', () => {
 });
 
 describe('combos and arena', () => {
-  it('combo needs two of an element', () => {
-    expect([...R.teamCombos([{ element: 'ates' }, { element: 'su' }, { element: 'hava' }])]).toEqual([]);
-    expect([...R.teamCombos([{ element: 'su' }, { element: 'su' }, { element: 'hava' }])]).toEqual(['su']);
+  it('combo grows with 2, 3 and 4 of an element; two pairs both count', () => {
+    const combos = (...list) => Object.fromEntries(R.teamCombos(list.map(element => ({ element }))));
+    expect(combos('ates', 'su', 'hava', 'toprak')).toEqual({});
+    expect(combos('su', 'su', 'hava', 'ates')).toEqual({ su: 0.1 });
+    expect(combos('su', 'su', 'su', 'ates')).toEqual({ su: 0.15 });
+    expect(combos('su', 'su', 'su', 'su')).toEqual({ su: 0.2 });
+    expect(combos('su', 'su', 'hava', 'hava')).toEqual({ su: 0.1, hava: 0.1 });
   });
   it('arena buffs its element and debuffs the next in the chain', () => {
     expect(R.arenaFactor('ates', 'ates')).toBeCloseTo(1.1);

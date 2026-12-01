@@ -117,7 +117,7 @@ describe('match flow', () => {
   it('AI vs AI always terminates and stays inside the arena', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const rng = seq(seed * 31);
-      const team = o => [0, 1, 2].map(i => unit(SPECIES[(seed * 3 + i + o) % 40].id, o * 10 + i, ['ates', 'su', 'toprak', 'hava'][(i * seed + o) % 4]));
+      const team = o => [0, 1, 2, 3].map(i => unit(SPECIES[(seed * 3 + i + o) % 40].id, o * 10 + i, ['ates', 'su', 'toprak', 'hava'][(i * seed + o) % 4]));
       const b = createBattle(team(0), team(7), rng, { arenaElement: ['ates', 'su', 'toprak', 'hava'][seed % 4] });
       const ais = [createAi(rng), createAi(rng)];
       let t = 0;
@@ -142,16 +142,19 @@ describe('elements and arena', () => {
   const first = b => b.sides[0].active;
   const plain = first(make(team('ates', 'su', 'hava')));
 
-  it('earth pair gives the whole team +20% hp and keeps the hp ratio', () => {
-    const u = first(make(team('toprak', 'toprak', 'su')));
-    expect(u.maxHp).toBe(Math.round(plain.maxHp * 1.2));
-    expect(u.hp).toBe(u.maxHp);
-    expect(make(team('toprak', 'toprak', 'su')).sides[0].roster[2].maxHp).toBe(u.maxHp);
+  it('earth combo scales hp with the number of earth fighters and keeps the hp ratio', () => {
+    for (const [elements, bonus] of [[['toprak', 'toprak', 'su', 'ates'], 0.10], [['toprak', 'toprak', 'toprak', 'su'], 0.15], [['toprak', 'toprak', 'toprak', 'toprak'], 0.20]]) {
+      const u = first(make(team(...elements)));
+      expect(u.maxHp).toBe(Math.round(plain.maxHp * (1 + bonus)));
+      expect(u.hp).toBe(u.maxHp);
+    }
   });
-  it('fire, water and air pairs set damage, reduction and crit', () => {
-    expect(first(make(team('ates', 'ates', 'su'))).dealt).toBe(1.2);
-    expect(first(make(team('su', 'su', 'ates'))).taken).toBe(0.8);
-    expect(first(make(team('hava', 'hava', 'ates'))).crit).toBeCloseTo(0.3);
+  it('fire, water and air combos set damage, reduction and crit', () => {
+    expect(first(make(team('ates', 'ates', 'su'))).dealt).toBeCloseTo(1.1);
+    expect(first(make(team('su', 'su', 'su', 'ates'))).taken).toBeCloseTo(0.85);
+    expect(first(make(team('hava', 'hava', 'hava', 'hava'))).crit).toBeCloseTo(0.3);
+    const both = first(make(team('ates', 'ates', 'su', 'su')));
+    expect([both.dealt, both.taken]).toEqual([1.1, 0.9]);
     expect([plain.dealt, plain.taken, plain.crit]).toEqual([1, 1, 0.1]);
   });
   it('arena changes hp, attack and speed by 10% for the matched and beaten element', () => {
@@ -172,8 +175,8 @@ describe('elements and arena', () => {
       return t.maxHp - t.hp;
     };
     expect(lost(team('ates'), team('su'))).toBe(100);
-    expect(lost(team('ates', 'ates'), team('su'))).toBe(120);
-    expect(lost(team('ates'), team('su', 'su'))).toBe(80);
+    expect(lost(team('ates', 'ates'), team('su'))).toBe(110);
+    expect(lost(team('ates'), team('su', 'su'))).toBe(90);
   });
 });
 
