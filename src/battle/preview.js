@@ -11,7 +11,7 @@ const IDLE = { x: 0, y: 0, dash: false, skill: false };
 export function createPreview(species, element = 'ates', rarity = 0, rng = Math.random) {
   const id = SPECIES_BY_ID[species].ability.id;
   // Ayna Kalkan'ın görülebilmesi için kuklanın mermi atması gerekir.
-  const dummy = id === 'yansitma' ? 'korpence' : 'kayaomuz';
+  const dummy = id === 'yansitma' ? 'korpence' : species === 'kayaomuz' ? 'yuvarzirh' : 'kayaomuz';
   const battle = createBattle(
     [{ uid: 1, species, element, rarity, level: 1, hp: 1e9 }],
     [{ uid: 2, species: dummy, element: 'toprak', rarity: 0, level: 1, hp: 1e9 }],
