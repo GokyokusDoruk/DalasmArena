@@ -1,6 +1,6 @@
 // Saf dövüş simülasyonu: DOM ve Three.js bilmez. Düzlem koordinatları (x, y).
 import { SPECIES_BY_ID } from '../core/data.js';
-import { maxHp, attack } from '../core/rules.js';
+import { maxHp, attack, teamCombos, arenaFactor } from '../core/rules.js';
 import { ABILITIES } from './abilities.js';
 
 export const ARENA = { w: 13, h: 7 };
@@ -15,13 +15,24 @@ export function norm(x, y) {
 }
 const clamp = (v, lim) => Math.max(-lim, Math.min(lim, v));
 
-function toUnit(f, side, index) {
-  const max = maxHp(f);
+export const PICKUP = { every: 10, radius: 0.7, heal: 0.15, powerTime: 8, gold: 20, kinds: ['heal', 'power', 'gold'] };
+
+function toUnit(f, side, index, combos, arena) {
+  const base = maxHp(f);
+  const factor = arenaFactor(arena, f.element);
+  const bonus = id => combos.get(id) ?? 0;
+  const max = Math.round(base * factor * (1 + bonus('toprak')));
   return {
-    uid: f.uid, species: f.species, rarity: f.rarity, level: f.level, side, index,
-    maxHp: max, hp: Math.min(max, f.hp), atk: attack(f), speed: SPECIES_BY_ID[f.species].speed,
+    uid: f.uid, species: f.species, element: f.element, rarity: f.rarity, level: f.level, side, index,
+    maxHp: max, hp: Math.round(max * Math.min(1, f.hp / base)),
+    atk: attack(f) * factor, speed: SPECIES_BY_ID[f.species].speed * factor,
+    arenaFactor: factor,
+    dealt: 1 + bonus('ates'),
+    taken: 1 - bonus('su'),
+    crit: 0.1 + bonus('hava'),
     x: 0, y: 0, dir: { x: side ? -1 : 1, y: 0 }, moving: false,
     dash: null, dashCd: 0, skillCd: 1, stagger: 0, slow: 0, shield: 0, invuln: 0, casting: 0,
+    air: 0, hidden: false, leap: null, root: 0, power: 0, giant: 0, vuln: 0, bubble: 0, frozen: 0,
     kbx: 0, kby: 0,
   };
 }
@@ -31,17 +42,29 @@ function place(u) {
   u.y = 0;
 }
 
-export function createBattle(teamA, teamB, rng = Math.random) {
+/** options: { arenaElement, pickups, foeBoost: rakibin can ve hasar çarpanı } */
+export function createBattle(teamA, teamB, rng = Math.random, { arenaElement = null, pickups = true, foeBoost = 1 } = {}) {
   const sides = [teamA, teamB].map((team, side) => {
-    const roster = team.map((f, i) => toUnit(f, side, i));
+    const combos = teamCombos(team);
+    const roster = team.map((f, i) => toUnit(f, side, i, combos, arenaElement));
+    if (side === 1 && foeBoost !== 1) {
+      for (const u of roster) {
+        const ratio = u.hp / u.maxHp;
+        u.maxHp = Math.round(u.maxHp * foeBoost);
+        u.hp = Math.round(u.maxHp * ratio);
+        u.atk *= foeBoost;
+      }
+    }
     roster.forEach(place);
-    return { roster, active: roster[0] };
+    return { roster, active: roster[0], combos };
   });
   sides.forEach(s => { s.active.invuln = 0.8; });
   return {
-    sides, rng, arena: ARENA, time: 0, nextId: 1,
+    sides, rng, arena: ARENA, arenaElement, time: 0, nextId: 1,
     projectiles: [], zones: [], timers: [], events: [], over: false, winner: null,
     played: new Set([sides[0].active.uid]),
+    pickups: pickups ? { next: PICKUP.every, item: null } : null,
+    goldCollected: 0, stats: { dashHit: 0, skill: 0, pickup: 0 },
   };
 }
 
@@ -61,13 +84,16 @@ export function addZone(b, owner, z) {
 }
 
 export function damage(b, target, amount, { stagger = 0, knock = null, slow = 0, quiet = false } = {}) {
-  if (target.hp <= 0 || target.invuln > 0 || b.sides[target.side].active !== target) return false;
+  if (target.hp <= 0 || target.invuln > 0 || target.air > 0 || b.sides[target.side].active !== target) return false;
   if (target.shield > 0) {
     emit(b, 'blocked', { x: target.x, y: target.y, side: target.side });
     return false;
   }
-  const crit = !quiet && b.rng() < 0.1;
-  const value = Math.max(1, Math.round(amount * (0.9 + 0.2 * b.rng()) * (crit ? 1.5 : 1)));
+  const attacker = foeOf(b, target);
+  const crit = !quiet && b.rng() < attacker.crit;
+  const mods = attacker.dealt * (attacker.power > 0 ? 1.2 : 1) * (attacker.giant > 0 ? 1.25 : 1) *
+    target.taken * (target.giant > 0 ? 0.7 : 1) * (target.vuln > 0 ? 1.35 : 1);
+  const value = Math.max(1, Math.round(amount * mods * (0.9 + 0.2 * b.rng()) * (crit ? 1.5 : 1)));
   target.hp = Math.max(0, target.hp - value);
   target.stagger = Math.max(target.stagger, stagger);
   target.slow = Math.max(target.slow, slow);
@@ -93,20 +119,21 @@ export { startDash };
 
 function control(b, u, input, dt) {
   u.moving = false;
-  if (u.stagger > 0 || u.casting > 0 || u.dash) return;
+  if (u.stagger > 0 || u.casting > 0 || u.dash || u.leap || u.air > 0) return;
   const mag = Math.hypot(input.x, input.y);
   const foe = foeOf(b, u);
   if (mag > 0.1) u.dir = norm(input.x, input.y);
   if (input.skill && u.skillCd <= 0) {
     const ability = SPECIES_BY_ID[u.species].ability;
     u.skillCd = ability.cd;
+    if (u.side === 0) b.stats.skill++;
     const aim = norm(foe.x - u.x, foe.y - u.y);
     u.dir = aim;
     emit(b, 'cast', { x: u.x, y: u.y, side: u.side, ability: ability.id });
     ABILITIES[ability.id](b, u, foe, aim);
     return;
   }
-  if (input.dash && u.dashCd <= 0) {
+  if (input.dash && u.dashCd <= 0 && u.root <= 0) {
     u.dashCd = DASH.cd;
     startDash(b, u, mag > 0.1 ? norm(input.x, input.y) : norm(foe.x - u.x, foe.y - u.y));
     return;
@@ -119,7 +146,22 @@ function control(b, u, input, dt) {
   }
 }
 
-function physics(u, dt) {
+function physics(b, u, dt) {
+  if (u.leap) {
+    const l = u.leap;
+    l.t = Math.min(l.dur, l.t + dt);
+    const k = l.t / l.dur;
+    u.x = clamp(l.from.x + (l.to.x - l.from.x) * k, ARENA.w - RADIUS);
+    u.y = clamp(l.from.y + (l.to.y - l.from.y) * k, ARENA.h - RADIUS);
+    u.kbx = u.kby = 0;
+    if (l.t >= l.dur) {
+      u.leap = null;
+      u.air = 0;
+      u.hidden = false;
+      l.land?.(b, u, foeOf(b, u));
+    }
+    return;
+  }
   if (u.dash) {
     u.x += u.dir.x * u.dash.speed * dt;
     u.y += u.dir.y * u.dash.speed * dt;
@@ -135,6 +177,7 @@ function physics(u, dt) {
 
 function contacts(b) {
   const [a, c] = b.sides.map(s => s.active);
+  if (a.air > 0 || c.air > 0) return;
   const d = dist(a, c);
   const away = norm(c.x - a.x, c.y - a.y);
   const touching = u => d < RADIUS * 2 + (u.dash?.reach ?? 0);
@@ -150,7 +193,8 @@ function contacts(b) {
     if (!live(u)) continue;
     u.dash.hit = true;
     const roll = u.dash.roll;
-    damage(b, v, u.atk * u.dash.dmg, { stagger: 0.25, knock: { x: away.x * s * (roll ? 18 : 11), y: away.y * s * (roll ? 18 : 11) } });
+    const landed = damage(b, v, u.atk * u.dash.dmg, { stagger: 0.25, knock: { x: away.x * s * (roll ? 18 : 11), y: away.y * s * (roll ? 18 : 11) } });
+    if (landed && u.side === 0) b.stats.dashHit++;
     emit(b, 'impact', { x: v.x, y: v.y, roll });
     if (!roll) { u.dash = null; u.kbx -= away.x * s * 6; u.kby -= away.y * s * 6; }
   }
@@ -163,7 +207,8 @@ function contacts(b) {
 }
 
 function timersAndStatus(b, u, dt) {
-  for (const k of ['dashCd', 'skillCd', 'stagger', 'slow', 'shield', 'invuln', 'casting']) u[k] = Math.max(0, u[k] - dt);
+  const keys = ['dashCd', 'skillCd', 'stagger', 'slow', 'shield', 'invuln', 'casting', 'root', 'power', 'giant', 'vuln', 'bubble', 'frozen'];
+  for (const k of keys) u[k] = Math.max(0, u[k] - dt);
   if (u.dash) {
     u.dash.t -= dt;
     if (u.dash.t <= 0) {
@@ -184,7 +229,7 @@ function updateProjectiles(b, dt) {
     if (p.update) p.update(b, p, dt, foe);
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    if (!p.hit && p.life > 0 && dist(p, foe) < p.r + RADIUS * 0.8) {
+    if (!p.hit && p.life > 0 && foe.air <= 0 && dist(p, foe) < p.r + RADIUS * 0.8) {
       if (foe.shield > 0 && !p.reflected) {
         p.reflected = true;
         p.owner = foe;
@@ -198,7 +243,10 @@ function updateProjectiles(b, dt) {
       p.onHit(b, p, foe);
       if (!p.pierce) p.life = 0;
     }
-    if (!p.pierce && (Math.abs(p.x) > ARENA.w + 1 || Math.abs(p.y) > ARENA.h + 1)) {
+    if (p.bounce) {
+      if (Math.abs(p.x) > ARENA.w - p.r && p.x * p.vx > 0) { p.vx = -p.vx; p.hit = false; }
+      if (Math.abs(p.y) > ARENA.h - p.r && p.y * p.vy > 0) { p.vy = -p.vy; p.hit = false; }
+    } else if (!p.pierce && (Math.abs(p.x) > ARENA.w + 1 || Math.abs(p.y) > ARENA.h + 1)) {
       p.onEnd?.(b, p);
       p.onEnd = null;
       p.life = 0;
@@ -247,6 +295,44 @@ function resolveKos(b) {
   }
 }
 
+function spawnPickup(b) {
+  const units = b.sides.map(s => s.active);
+  let best = null;
+  // Dövüşçülerin üstünde belirmesin: birkaç aday arasından ikisine de en uzak olanı seç.
+  for (let i = 0; i < 12; i++) {
+    const c = { x: (b.rng() * 2 - 1) * (ARENA.w - 1.5), y: (b.rng() * 2 - 1) * (ARENA.h - 1.2) };
+    c.gap = Math.min(...units.map(u => dist(u, c)));
+    if (!best || c.gap > best.gap) best = c;
+    if (best.gap > 4) break;
+  }
+  const kind = PICKUP.kinds[Math.min(2, Math.floor(b.rng() * 3))];
+  return { id: b.nextId++, kind, x: best.x, y: best.y };
+}
+
+function updatePickups(b, dt) {
+  const p = b.pickups;
+  if (!p) return;
+  p.next -= dt;
+  if (p.next <= 0) {
+    p.next += PICKUP.every;
+    p.item = spawnPickup(b);
+    emit(b, 'spawn', { x: p.item.x, y: p.item.y, kind: p.item.kind });
+  }
+  const item = p.item;
+  if (!item) return;
+  const takers = b.sides.map(s => s.active)
+    .filter(u => u.hp > 0 && u.air <= 0 && dist(u, item) < RADIUS + PICKUP.radius)
+    .sort((a, c) => dist(a, item) - dist(c, item));
+  const u = takers[0];
+  if (!u) return;
+  p.item = null;
+  if (item.kind === 'heal') heal(b, u, u.maxHp * PICKUP.heal);
+  if (item.kind === 'power') u.power = PICKUP.powerTime;
+  if (item.kind === 'gold' && u.side === 0) b.goldCollected += PICKUP.gold;
+  if (u.side === 0) b.stats.pickup++;
+  emit(b, 'pickup', { x: item.x, y: item.y, side: u.side, kind: item.kind });
+}
+
 const NONE = { x: 0, y: 0, dash: false, skill: false };
 
 export function step(b, dtRaw, inputA = NONE, inputB = NONE) {
@@ -255,8 +341,9 @@ export function step(b, dtRaw, inputA = NONE, inputB = NONE) {
   b.time += dt;
   const units = b.sides.map(s => s.active);
   units.forEach((u, i) => control(b, u, i ? inputB : inputA, dt));
-  units.forEach(u => physics(u, dt));
+  units.forEach(u => physics(b, u, dt));
   contacts(b);
+  updatePickups(b, dt);
   units.forEach(u => timersAndStatus(b, u, dt));
   for (const t of b.timers) t.t -= dt;
   const due = b.timers.filter(t => t.t <= 0);

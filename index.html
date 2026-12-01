@@ -11,10 +11,11 @@
 
   <div id="hud" class="hidden">
     <div class="top">
-      <div class="side left"><div class="name"></div><div class="hp"><i></i><span></span></div><div class="roster"></div></div>
-      <button id="btn-pause" aria-label="Duraklat">❚❚</button>
-      <div class="side right"><div class="name"></div><div class="hp"><i></i><span></span></div><div class="roster"></div></div>
+      <div class="side left"><div class="name"></div><div class="hp"><i></i><span></span></div><div class="roster"></div><div class="buffs"></div></div>
+      <div class="middle"><button id="btn-pause" aria-label="Duraklat">❚❚</button><div class="arena-tag hidden"></div></div>
+      <div class="side right"><div class="name"></div><div class="hp"><i></i><span></span></div><div class="roster"></div><div class="buffs"></div></div>
     </div>
+    <div id="coach" class="hidden"><span id="coach-text"></span><button id="btn-skip">Geç</button></div>
     <div class="floaters"></div>
     <div class="banner"></div>
     <div id="dpad">
@@ -31,6 +32,19 @@
   </div>
 
   <div id="screens"></div>
+
+  <div id="detail" class="hidden">
+    <div class="detail-box">
+      <div class="detail-head"><div class="detail-title"></div><button data-action="detail-close" aria-label="Kapat">✕</button></div>
+      <div class="detail-body">
+        <div class="detail-left">
+          <div class="detail-stage-wrap"><div class="detail-stage"></div><div class="detail-caption"></div></div>
+          <button data-action="detail-replay">↻ Tekrar izle</button>
+        </div>
+        <div class="detail-right"><div class="detail-info"></div><div class="detail-actions"></div></div>
+      </div>
+    </div>
+  </div>
 
   <div id="rotate" class="overlay"><div class="phone">📱</div><h2>Telefonu yatay çevir</h2></div>
 

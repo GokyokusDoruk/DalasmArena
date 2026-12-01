@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { buildModel, animateModel, mat } from './models.js';
 import { Fx } from './fx.js';
 import { ARENA } from '../battle/sim.js';
+import { ELEMENT_BY_ID } from '../core/data.js';
+import { ArenaTheme } from './theme.js';
 
 function floorTexture() {
   const c = document.createElement('canvas');
@@ -38,6 +40,7 @@ function arena(scene) {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
+  scene.userData.floor = floor;
   const base = new THREE.Mesh(new THREE.BoxGeometry(ARENA.w * 2 + 1.6, 1.6, ARENA.h * 2 + 1.6), mat(0x1d2c36));
   base.position.y = -0.82;
   scene.add(base);
@@ -70,8 +73,9 @@ function arena(scene) {
 }
 
 export class BattleView {
-  constructor(container) {
+  constructor(container, { zoom = 1 } = {}) {
     this.container = container;
+    this.zoom = zoom;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -86,6 +90,7 @@ export class BattleView {
     Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14 });
     this.gems = arena(this.scene);
     this.fx = new Fx(this.scene);
+    this.theme = new ArenaTheme(this.scene, floorTexture);
     this.actors = [null, null];
     this.resize = this.resize.bind(this);
     window.addEventListener('resize', this.resize);
@@ -98,7 +103,7 @@ export class BattleView {
     this.camera.aspect = w / h;
     // Arena her yatay oranda tamamen görünsün.
     const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    this.distance = Math.max((ARENA.w + 1.6) / (half * this.camera.aspect), (ARENA.h + 1.8) / half * 0.86);
+    this.distance = this.zoom * Math.max((ARENA.w + 1.6) / (half * this.camera.aspect), (ARENA.h + 1.8) / half * 0.86);
     this.camera.updateProjectionMatrix();
   }
 
@@ -123,18 +128,25 @@ export class BattleView {
       const u = s.active;
       const actor = this.setActor(side, u);
       const m = actor.model;
-      m.visible = u.hp > 0 && !(u.invuln > 0 && Math.sin(time * 30) < -0.4);
-      m.position.set(u.x, 0, u.y);
+      m.visible = u.hp > 0 && !u.hidden && !(u.invuln > 0 && Math.sin(time * 30) < -0.4);
+      const arc = u.leap && !u.hidden ? Math.sin((u.leap.t / u.leap.dur) * Math.PI) * (u.leap.dur > 0.4 ? 5 : 0.8) : 0;
+      m.position.set(u.x, arc + (u.bubble > 0 ? 0.8 + Math.sin(time * 5) * 0.15 : 0), u.y);
+      const size = 1.3 * (u.giant > 0 ? 1.55 : 1);
+      m.scale.setScalar(m.scale.x + (size - m.scale.x) * Math.min(1, dt * 10));
       const target = Math.atan2(-u.dir.y, u.dir.x);
       const diff = Math.atan2(Math.sin(target - actor.yaw), Math.cos(target - actor.yaw));
       actor.yaw += diff * Math.min(1, dt * 18);
       m.rotation.y = actor.yaw;
-      animateModel(m, time, { moving: u.moving, dashing: !!u.dash, rolling: !!u.dash?.roll, stagger: u.stagger > 0 });
+      if (u.frozen <= 0) animateModel(m, time, { moving: u.moving, dashing: !!u.dash, rolling: !!u.dash?.roll, stagger: u.stagger > 0 });
+      if (u.frozen > 0 && Math.random() < 0.5) this.fx.trail({ x: u.x, y: 1.4, z: u.y }, 0xbfeaff, 0.3, 2);
+      if (u.power > 0 && Math.random() < 0.4) this.fx.trail({ x: u.x, y: 1, z: u.y }, 0xff5a3a, 0.24, 1.8);
       if (u.dash) this.fx.trail({ x: u.x, y: 1, z: u.y }, u.dash.roll ? 0xffb35a : 0xbfd8ff, 0.4, 1);
       if (u.slow > 0 && Math.random() < 0.25) this.fx.trail({ x: u.x, y: 1.4, z: u.y }, 0x7fd8ff, 0.22, 1.5);
       if (u.stagger > 0 && Math.random() < 0.2) this.fx.trail({ x: u.x, y: 2.5, z: u.y }, 0xffe53b, 0.2, 1);
     });
     this.fx.sync(battle, time);
+    this.fx.syncPickup(battle.pickups?.item, time);
+    this.theme.tick(dt, time);
     this.fx.tick(dt);
     this.gems.forEach((g, i) => { g.rotation.y = time + i; });
 
@@ -151,6 +163,11 @@ export class BattleView {
   project(x, y, height = 2.6) {
     const v = new THREE.Vector3(x, height, y).project(this.camera);
     return { x: (v.x + 1) / 2 * this.container.clientWidth, y: (1 - v.y) / 2 * this.container.clientHeight };
+  }
+
+  /** element: null ise sade arena, aksi halde element arenası. */
+  setArena(element) {
+    this.theme.set(element ? ELEMENT_BY_ID[element] : null);
   }
 
   reset() {

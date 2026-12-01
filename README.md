@@ -1,6 +1,6 @@
 # Arena Yaratıkları
 
-Yatay oynanan 3D arena dövüşü (Three.js). 20 yaratık × 10 nadirlik.
+Yatay oynanan 3D arena dövüşü (Three.js). 40 kahraman × 10 derece × 4 element, 4 kişilik kadro, 100 lig.
 
 ## Tarayıcıda çalıştırma
     npm install
@@ -28,6 +28,6 @@ Ekran yönünü yataya kilitle: Android'de `AndroidManifest.xml` içinde
 
 ## Yapı
 - `src/core` kurallar: nadirlik, birleştirme, mağaza, merkezler, kayıt
-- `src/battle` dövüş simülasyonu, 20 yetenek, yapay zekâ
+- `src/battle` dövüş simülasyonu, 40 yetenek, saha ödülleri, yapay zekâ
 - `src/render` 3D modeller, arena, yetenek animasyonları
-- `src/ui` menüler, dövüş arayüzü, kontroller
+- `src/ui` menüler, dövüş arayüzü, kontroller, ses ve titreşim, öğretici maç

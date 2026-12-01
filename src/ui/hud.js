@@ -1,6 +1,7 @@
-import { SPECIES_BY_ID, RARITIES } from '../core/data.js';
+import { SPECIES_BY_ID, ELEMENT_BY_ID } from '../core/data.js';
 import { DASH } from '../battle/sim.js';
 import { portrait } from '../render/scene.js';
+import { nameHtml } from './names.js';
 
 const el = (cls, parent, text = '') => {
   const d = document.createElement('div');
@@ -17,16 +18,20 @@ export class Hud {
       const box = root.querySelector(`.side.${name}`);
       return {
         name: box.querySelector('.name'), fill: box.querySelector('.hp i'), num: box.querySelector('.hp span'),
-        roster: box.querySelector('.roster'), key: '',
+        roster: box.querySelector('.roster'), buffs: box.querySelector('.buffs'), key: '',
       };
     });
     this.floaters = root.querySelector('.floaters');
     this.banner = root.querySelector('.banner');
+    this.arena = root.querySelector('.arena-tag');
     this.dash = root.querySelector('#btn-dash');
     this.skill = root.querySelector('#btn-skill');
   }
 
-  reset() {
+  reset(arenaElement = null) {
+    const own = arenaElement ? ELEMENT_BY_ID[arenaElement] : null;
+    this.arena.textContent = own ? `${own.icon} +%10 · ${ELEMENT_BY_ID[own.beats].icon} -%10` : '';
+    this.arena.classList.toggle('hidden', !own);
     this.floaters.textContent = '';
     this.sides.forEach(s => { s.key = ''; });
     this.banner.className = 'banner';
@@ -55,18 +60,18 @@ export class Hud {
       if (e.type === 'blocked') this.float(view, e, 'ENGEL', 'info');
       if (e.type === 'miss') this.float(view, e, 'ISKA', 'info');
       if (e.type === 'clash') this.say('ÇARPIŞMA!', 'gold');
+      if (e.type === 'silence') this.float(view, { ...e, y: e.y - 1 }, 'SUSTURULDU', 'info');
+      if (e.type === 'pickup') this.float(view, e, e.kind === 'gold' ? (e.side ? 'Rakip altını kaptı' : '+20 altın') : e.kind === 'power' ? 'GÜÇ!' : 'CAN!', e.side ? 'hurt' : 'crit');
       if (e.type === 'ko') this.say(`${SPECIES_BY_ID[e.species].name} yere serildi`, e.side ? 'good' : 'bad');
       if (e.type === 'cast' && e.side === 1) this.float(view, e, abilityName(battle.sides[1].active), 'info');
     }
     battle.sides.forEach((s, i) => {
       const ui = this.sides[i];
       const u = s.active;
-      const sp = SPECIES_BY_ID[u.species];
       const key = `${u.uid}:${s.roster.map(r => (r.hp > 0 ? 1 : 0)).join('')}`;
       if (ui.key !== key) {
         ui.key = key;
-        ui.name.textContent = `${sp.name} · Sv ${u.level}`;
-        ui.name.style.color = RARITIES[u.rarity].color;
+        ui.name.innerHTML = `${ELEMENT_BY_ID[u.element].icon} ${nameHtml(u)} · Sv ${u.level}`;
         ui.roster.textContent = '';
         for (const r of s.roster) {
           const img = document.createElement('img');
@@ -80,6 +85,13 @@ export class Hud {
       ui.fill.style.width = `${ratio * 100}%`;
       ui.fill.className = ratio > 0.5 ? '' : ratio > 0.22 ? 'mid' : 'low';
       ui.num.textContent = `${Math.ceil(u.hp)} / ${u.maxHp}`;
+      const buffs = [
+        ...[...s.combos].map(([id, bonus]) => `${ELEMENT_BY_ID[id].icon} %${Math.round(bonus * 100)}`),
+        u.arenaFactor > 1 ? 'arena ▲' : u.arenaFactor < 1 ? 'arena ▼' : '',
+        u.power > 0 ? `güç ${Math.ceil(u.power)}sn` : '',
+        u.vuln > 0 ? 'mühürlü' : '',
+      ].filter(Boolean).join(' · ');
+      if (ui.buffs.textContent !== buffs) ui.buffs.textContent = buffs;
     });
     const me = battle.sides[0].active;
     const ability = SPECIES_BY_ID[me.species].ability;

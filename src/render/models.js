@@ -1,26 +1,47 @@
-// Kodla kurulan low-poly yaratık modelleri. Hepsi +x yönüne bakar, ayakları y=0'dadır.
+// Kodla kurulan, yumuşak hatlı yaratık modelleri. Hepsi +x yönüne bakar, ayakları y=0'dadır.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPECIES_BY_ID, RARITIES } from '../core/data.js';
+import { buildSet2 } from './models2.js';
 
 const mats = new Map();
 export function mat(color, { glow = 0, alpha = 1 } = {}) {
   const key = `${color}|${glow}|${alpha}`;
   if (!mats.has(key)) {
     mats.set(key, new THREE.MeshStandardMaterial({
-      color, flatShading: true, roughness: 0.75, metalness: 0.05,
+      color, flatShading: false, roughness: 0.62, metalness: 0.05,
       emissive: color, emissiveIntensity: glow, transparent: alpha < 1, opacity: alpha,
     }));
   }
   return mats.get(key);
 }
 
+/** Yumuşak hatlı taş: hafif engebeli, köşesiz küre. */
+function pebble() {
+  const geometry = new THREE.IcosahedronGeometry(0.5, 4);
+  geometry.deleteAttribute('normal');
+  geometry.deleteAttribute('uv');
+  const smooth = mergeVertices(geometry);
+  const p = smooth.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const bump = 1 + 0.07 * Math.sin(v.x * 11 + 1) * Math.sin(v.y * 13 + 2) * Math.sin(v.z * 9 + 3);
+    p.setXYZ(i, v.x * bump, v.y * bump, v.z * bump);
+  }
+  smooth.computeVertexNormals();
+  return smooth;
+}
+
 const GEO = {
-  box: new THREE.BoxGeometry(1, 1, 1),
-  ball: new THREE.IcosahedronGeometry(0.5, 1),
-  rock: new THREE.DodecahedronGeometry(0.5, 0),
-  cone: new THREE.ConeGeometry(0.5, 1, 6),
-  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 8),
-  torus: new THREE.TorusGeometry(0.5, 0.12, 6, 16),
+  box: new RoundedBoxGeometry(1, 1, 1, 4, 0.2),
+  ball: new THREE.SphereGeometry(0.5, 24, 18),
+  rock: pebble(),
+  cone: new THREE.ConeGeometry(0.5, 1, 20),
+  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 24),
+  torus: new THREE.TorusGeometry(0.5, 0.12, 14, 40),
+  // Kristaller bilerek keskin yüzlü kalır.
   crystal: new THREE.OctahedronGeometry(0.5, 0),
 };
 
@@ -43,8 +64,8 @@ function pivot(parent, pos) {
 
 function eyes(p, x, y, gap = 0.22, size = 0.2, iris = 0x14101c) {
   for (const s of [-1, 1]) {
-    add(p, 'ball', mat(0xffffff, { glow: 0.25 }), [x, y, s * gap], size);
-    add(p, 'ball', mat(iris), [x + size * 0.38, y, s * gap], size * 0.55);
+    add(p, 'ball', mat(0xffffff, { glow: 0.25 }), [x, y, s * gap], size).userData.keep = true;
+    add(p, 'ball', mat(iris), [x + size * 0.38, y, s * gap], size * 0.55).userData.keep = true;
   }
 }
 function legs(parts, root, color, { x = 0.4, z = 0.38, h = 0.45, w = 0.24, four = true } = {}) {
@@ -323,6 +344,27 @@ const BUILD = {
   },
 };
 
+Object.assign(BUILD, buildSet2({ add, pivot, eyes, legs, spikes, tail, wings, orbit, mat }));
+
+const tints = new Map();
+/** Rengi nadirlik rengine çevirir; parçaların açık-koyu farkı korunur. */
+function tintColor(source, rarity) {
+  const target = new THREE.Color(RARITIES[rarity].color).getHSL({}, THREE.SRGBColorSpace);
+  const own = source.getHSL({}, THREE.SRGBColorSpace);
+  const lightness = THREE.MathUtils.clamp(target.l * 0.92 + (own.l - 0.52) * 0.62, 0.1, 0.9);
+  return new THREE.Color().setHSL(target.h, target.s * 0.88, lightness, THREE.SRGBColorSpace);
+}
+function tinted(material, rarity) {
+  const key = `${material.uuid}|${rarity}`;
+  if (!tints.has(key)) {
+    const copy = material.clone();
+    copy.color = tintColor(material.color, rarity);
+    copy.emissive = copy.color.clone();
+    tints.set(key, copy);
+  }
+  return tints.get(key);
+}
+
 export function buildModel(speciesId, rarity = 0) {
   const sp = SPECIES_BY_ID[speciesId];
   const root = new THREE.Group();
@@ -330,6 +372,18 @@ export function buildModel(speciesId, rarity = 0) {
   root.add(body);
   const parts = { legs: [], tail: [], wings: [], claws: [], spin: [], float: false };
   BUILD[speciesId](body, parts, mat(sp.color), mat(sp.color2));
+  // Gövdenin tamamı kahramanın kendi nadirlik rengini alır; gözler olduğu gibi kalır.
+  // Halka ve parıltılar ise dövüşçünün derecesini (rarity) gösterir.
+  const cosmic = [];
+  body.traverse(o => {
+    if (!o.isMesh || o.userData.keep) return;
+    o.material = tinted(o.material, sp.tier);
+    if (sp.tier === 9) {
+      o.material = o.material.clone();
+      cosmic.push({ material: o.material, offset: o.position.y * 0.13 + o.position.x * 0.07, lightness: o.material.color.getHSL({}).l });
+    }
+  });
+  parts.cosmic = cosmic;
 
   const color = new THREE.Color(RARITIES[rarity].color);
   if (rarity >= 2) {
@@ -376,9 +430,13 @@ export function animateModel(model, time, { moving = false, dashing = false, rol
     body.rotation.z = dashing ? -0.38 : 0;
   }
   body.rotation.x = stagger ? Math.sin(time * 28) * 0.18 : 0;
+  const hue = (time * 0.25) % 1;
   if (rarity === 9) {
-    const hue = (time * 0.25) % 1;
     P.ring?.material.color.setHSL(hue, 1, 0.65);
     P.sparkle?.color.setHSL((hue + 0.3) % 1, 1, 0.7);
+  }
+  for (const c of P.cosmic) {
+    c.material.color.setHSL((hue + c.offset) % 1, 0.85, c.lightness);
+    c.material.emissive.copy(c.material.color);
   }
 }
