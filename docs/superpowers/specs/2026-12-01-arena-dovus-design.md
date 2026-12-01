@@ -70,7 +70,7 @@ Bu bölüm yukarıdakilerle çeliştiğinde geçerlidir.
 
 ### Ligler
 - 100 lig, her ligde art arda 10 galibiyet. Mağlubiyet/pes etme o ligin sayacını sıfırlar (lig düşmez). Maç sırasında uygulama kapatılırsa sayaç sıfırlanır (yapımcı kararı).
-- Rakip gücü ligden belirlenir (oyuncu takımından değil): ortalama nadirlik 0 → ~7, seviye 1 → 10; yapay zekâ tepki süresi ve saldırganlığı artar.
+- Rakip gücü ligden belirlenir (oyuncu takımından değil): ortalama nadirlik 0 → ~6, seviye 1 → 10; yapay zekâ tepki süresi ve saldırganlığı artar.
 
 ### Saha ödülleri
 - 10 saniyede bir, iki dövüşçüden de uzak rastgele bir noktada tek ödül: can (azami canın %15'i), güç (8 sn +%20 hasar) veya altın (20). İlk dokunan alır. Yenisi çıkınca eskisi kaybolur. Rakibin aldığı altın yok olur. Maç kaybedilse de toplanan altın kalır.

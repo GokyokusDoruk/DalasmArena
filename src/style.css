@@ -26,7 +26,39 @@ h3 { margin: 10px 0 8px; font-size: 14px; color: #bcd2f5; }
   background: linear-gradient(#0000 40%, color-mix(in srgb, var(--rc, #567) 24%, #0000)), #1a2538; border: 2px solid var(--rc, #3d5270); border-radius: 12px; }
 div.card, button.card:not([data-action]) { cursor: default; }
 .card img { width: 78px; height: 78px; object-fit: contain; }
-.card em { font-style: normal; font-weight: 800; color: var(--rc); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+.card strong { color: var(--rc); line-height: 1.2; text-shadow: 0 1px 2px #000; }
+.card strong.cosmic { background: linear-gradient(90deg, #ff6bf0, #6bd8ff, #ffe86b, #ff6bf0); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; animation: cosmic 2.4s linear infinite; }
+@keyframes cosmic { to { background-position: -200% 0; } }
+.element { position: absolute; top: 4px; left: 5px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 13px; background: #000a; border: 1px solid var(--ec); border-radius: 99px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; max-width: 520px; }
+.screen-team .chips { margin: 0; max-width: none; justify-content: flex-start; }
+.chip { background: #0006; border: 1px solid #3d5270; border-radius: 99px; padding: 3px 10px; font-size: 11px; color: #a9bbd8; }
+.chip.on { border-color: #ffb43b; color: #ffe2ad; }
+.chip.arena { border-color: var(--ec); color: #fff; }
+.league { margin: 6px 0 10px; }
+.league b { font-size: 20px; color: #ffd45e; }
+.league .pips { width: min(260px, 40vw); margin: 4px auto; }
+.league small { color: #a9bbd8; font-size: 11px; }
+.quests { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.quest { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #1a2538; border: 1px solid #3d5270; border-radius: 10px; padding: 7px 10px; }
+.quest small { display: block; color: #93a8c8; }
+.quest button { white-space: nowrap; }
+.quest.claimed { opacity: .55; }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.entry { background: #1a2538; border: 1px solid #3d5270; border-radius: 8px; padding: 6px 9px; }
+.entry small { display: block; color: #93a8c8; font-size: 11px; }
+.entry.unknown { opacity: .5; border-style: dashed; }
+.welcome { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
+.welcome h1 { font-size: clamp(26px, 6vw, 48px); font-weight: 900; }
+.welcome h1 span { color: #ffb43b; }
+.welcome label { display: flex; align-items: center; gap: 10px; font-size: 17px; cursor: pointer; }
+.welcome input { width: 22px; height: 22px; accent-color: #ffb43b; }
+.middle { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.arena-tag { background: #0009; border-radius: 99px; padding: 2px 9px; font-size: 11px; white-space: nowrap; }
+.buffs { font-size: 11px; font-weight: 700; color: #ffe2ad; text-shadow: 0 1px 3px #000; min-height: 14px; }
+#coach { position: absolute; top: 78px; left: 50%; transform: translateX(-50%); width: min(560px, 76vw); display: flex; align-items: center; gap: 10px; background: #000c; border: 2px solid #ffb43b; border-radius: 12px; padding: 7px 12px; font-weight: 700; font-size: 13px; pointer-events: auto; z-index: 3; }
+#coach span { flex: 1; }
+#coach button { padding: 4px 10px; font-size: 12px; }
 .card small { color: #a9bbd8; font-size: 11px; }
 .card.empty { min-height: 140px; justify-content: center; border-style: dashed; color: #7d90ae; }
 .card.picked { box-shadow: 0 0 14px #5ae0ff66; }

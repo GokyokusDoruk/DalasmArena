@@ -1,6 +1,7 @@
 // Kodla kurulan low-poly yaratık modelleri. Hepsi +x yönüne bakar, ayakları y=0'dadır.
 import * as THREE from 'three';
 import { SPECIES_BY_ID, RARITIES } from '../core/data.js';
+import { buildSet2 } from './models2.js';
 
 const mats = new Map();
 export function mat(color, { glow = 0, alpha = 1 } = {}) {
@@ -43,8 +44,8 @@ function pivot(parent, pos) {
 
 function eyes(p, x, y, gap = 0.22, size = 0.2, iris = 0x14101c) {
   for (const s of [-1, 1]) {
-    add(p, 'ball', mat(0xffffff, { glow: 0.25 }), [x, y, s * gap], size);
-    add(p, 'ball', mat(iris), [x + size * 0.38, y, s * gap], size * 0.55);
+    add(p, 'ball', mat(0xffffff, { glow: 0.25 }), [x, y, s * gap], size).userData.keep = true;
+    add(p, 'ball', mat(iris), [x + size * 0.38, y, s * gap], size * 0.55).userData.keep = true;
   }
 }
 function legs(parts, root, color, { x = 0.4, z = 0.38, h = 0.45, w = 0.24, four = true } = {}) {
@@ -323,6 +324,27 @@ const BUILD = {
   },
 };
 
+Object.assign(BUILD, buildSet2({ add, pivot, eyes, legs, spikes, tail, wings, orbit, mat }));
+
+const tints = new Map();
+/** Rengi nadirlik rengine çevirir; parçaların açık-koyu farkı korunur. */
+function tintColor(source, rarity) {
+  const target = new THREE.Color(RARITIES[rarity].color).getHSL({}, THREE.SRGBColorSpace);
+  const own = source.getHSL({}, THREE.SRGBColorSpace);
+  const lightness = THREE.MathUtils.clamp(target.l * 0.92 + (own.l - 0.52) * 0.62, 0.1, 0.9);
+  return new THREE.Color().setHSL(target.h, target.s * 0.88, lightness, THREE.SRGBColorSpace);
+}
+function tinted(material, rarity) {
+  const key = `${material.uuid}|${rarity}`;
+  if (!tints.has(key)) {
+    const copy = material.clone();
+    copy.color = tintColor(material.color, rarity);
+    copy.emissive = copy.color.clone();
+    tints.set(key, copy);
+  }
+  return tints.get(key);
+}
+
 export function buildModel(speciesId, rarity = 0) {
   const sp = SPECIES_BY_ID[speciesId];
   const root = new THREE.Group();
@@ -330,6 +352,17 @@ export function buildModel(speciesId, rarity = 0) {
   root.add(body);
   const parts = { legs: [], tail: [], wings: [], claws: [], spin: [], float: false };
   BUILD[speciesId](body, parts, mat(sp.color), mat(sp.color2));
+  // Gövdenin tamamı nadirlik rengini alır; gözler olduğu gibi kalır.
+  const cosmic = [];
+  body.traverse(o => {
+    if (!o.isMesh || o.userData.keep) return;
+    o.material = tinted(o.material, rarity);
+    if (rarity === 9) {
+      o.material = o.material.clone();
+      cosmic.push({ material: o.material, offset: o.position.y * 0.13 + o.position.x * 0.07, lightness: o.material.color.getHSL({}).l });
+    }
+  });
+  parts.cosmic = cosmic;
 
   const color = new THREE.Color(RARITIES[rarity].color);
   if (rarity >= 2) {
@@ -380,5 +413,9 @@ export function animateModel(model, time, { moving = false, dashing = false, rol
     const hue = (time * 0.25) % 1;
     P.ring?.material.color.setHSL(hue, 1, 0.65);
     P.sparkle?.color.setHSL((hue + 0.3) % 1, 1, 0.7);
+    for (const c of P.cosmic) {
+      c.material.color.setHSL((hue + c.offset) % 1, 0.85, c.lightness);
+      c.material.emissive.copy(c.material.color);
+    }
   }
 }

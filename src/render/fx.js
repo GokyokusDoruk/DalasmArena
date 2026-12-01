@@ -1,36 +1,8 @@
 // Yetenek animasyonları: mermi ve alan nesneleri + tek seferlik parçacık patlamaları.
 import * as THREE from 'three';
 import { mat } from './models.js';
-
-const G = {
-  ball: new THREE.IcosahedronGeometry(1, 1),
-  rock: new THREE.DodecahedronGeometry(1, 0),
-  cone: new THREE.ConeGeometry(1, 2, 7),
-  openCone: new THREE.ConeGeometry(1, 2, 18, 1, true),
-  cyl: new THREE.CylinderGeometry(1, 1, 1, 12),
-  box: new THREE.BoxGeometry(1, 1, 1),
-  crystal: new THREE.OctahedronGeometry(1, 0),
-  torus: new THREE.TorusGeometry(1, 0.08, 6, 40),
-  thickTorus: new THREE.TorusGeometry(1, 0.22, 8, 28, Math.PI * 1.25),
-  disc: new THREE.CircleGeometry(1, 40),
-  ring: new THREE.RingGeometry(0.9, 1, 48),
-};
-
-/** Her çağrıda yeni malzeme: saydamlığı nesne başına değiştirilebilir. */
-const light = (color, opacity = 1) =>
-  new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-const soft = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
-
-function mesh(parent, geo, material, pos = [0, 0, 0], scale = 1, rot = [0, 0, 0]) {
-  const m = new THREE.Mesh(G[geo], material);
-  m.position.set(...pos);
-  m.scale.set(...(Array.isArray(scale) ? scale : [scale, scale, scale]));
-  m.rotation.set(...rot);
-  parent.add(m);
-  return m;
-}
-const flat = [-Math.PI / 2, 0, 0];
-const yawOf = (x, y) => Math.atan2(-y, x);
+import { light, soft, mesh, flat, fade, yawOf } from './fxkit.js';
+import { PROJECTILES_2, ZONES_2, buildPickup } from './fx2.js';
 
 // Her tür: make(grup, nesne) → update(grup, nesne, zaman) döndürür.
 const PROJECTILES = {
@@ -72,7 +44,6 @@ const PROJECTILES = {
   },
 };
 
-const fade = (m, z, base) => { m.material.opacity = base * Math.min(1, Math.max(0, z.life) * 4); };
 
 const ZONES = {
   beamCharge(g) {
@@ -196,7 +167,14 @@ const ZONES = {
   },
 };
 
-const BLAST = { fire: [0xff7a1a, 0xffe08a], void: [0x8a5cff, 0x4af0ff] };
+Object.assign(PROJECTILES, PROJECTILES_2);
+Object.assign(ZONES, ZONES_2);
+
+const BLAST = {
+  fire: [0xff7a1a, 0xffe08a], void: [0x8a5cff, 0x4af0ff], time: [0x7fffd4, 0xffd36b], rock: [0xb9a184, 0x6a5a48],
+  nature: [0x6bdc4a, 0xe0ff9a], light: [0xfff2a8, 0x8a7cff],
+};
+const PICKUP_COLOR = { heal: 0x4dff7a, power: 0xff5a3a, gold: 0xffd23f };
 
 export class Fx {
   constructor(scene) {
@@ -262,6 +240,13 @@ export class Fx {
       this.burst(e.x, e.y, 0xff5a5a, 34, 10, 0.35);
       this.shockwave(e.x, e.y, 0xff5a5a, 4, 0.55);
       this.shake = 0.6;
+    } else if (e.type === 'spawn') {
+      this.shockwave(e.x, e.y, PICKUP_COLOR[e.kind], 2.4, 0.5);
+    } else if (e.type === 'pickup') {
+      this.burst(e.x, e.y, PICKUP_COLOR[e.kind], 20, 6, 0.2);
+      this.shockwave(e.x, e.y, PICKUP_COLOR[e.kind], 2);
+    } else if (e.type === 'silence') {
+      this.burst(e.x, e.y, 0xffd9b3, 12, 4, 0.2);
     } else if (e.type === 'enter') {
       this.shockwave(e.x, e.y, 0x8affc8, 3, 0.5);
       this.burst(e.x, e.y, 0x8affc8, 18, 5, 0.2);
@@ -298,6 +283,24 @@ export class Fx {
     dispose(entry.group);
   }
 
+  syncPickup(item, time) {
+    if (this.pickup && this.pickup.id !== item?.id) {
+      this.scene.remove(this.pickup.group);
+      this.pickup.group.traverse(o => { if (o.material?.transparent) o.material.dispose(); });
+      this.pickup = null;
+    }
+    if (!item) return;
+    if (!this.pickup) {
+      const group = buildPickup(item.kind);
+      group.position.set(item.x, 0, item.y);
+      this.scene.add(group);
+      this.pickup = { id: item.id, group };
+    }
+    const icon = this.pickup.group.getObjectByName('icon');
+    icon.rotation.y = time * 3;
+    icon.position.y = 1.1 + Math.sin(time * 4) * 0.2;
+  }
+
   tick(dt) {
     for (const p of this.particles) {
       p.life -= dt;
@@ -321,6 +324,7 @@ export class Fx {
   }
 
   clear() {
+    this.syncPickup(null, 0);
     this.live.forEach(e => this.remove(e));
     this.live.clear();
     this.tick(99);

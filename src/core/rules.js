@@ -220,7 +220,7 @@ export function makeEnemyTeam(state, rng = Math.random) {
     const [s] = pool.splice(Math.min(pool.length - 1, Math.floor(rng() * pool.length)), 1);
     const f = {
       uid: -(i + 1), species: s.id, element: rollElement(rng),
-      rarity: near(7 * t ** 0.9 - 0.2, 0.6, 0, RARITIES.length - 1),
+      rarity: near(6 * t ** 0.9 - 0.2, 0.6, 0, RARITIES.length - 1),
       level: near(1 + 9 * t, 0.8, 1, MAX_LEVEL), xp: 0, hp: 0,
     };
     f.hp = maxHp(f);
